@@ -3,8 +3,8 @@
 import { Loader2, Sparkles, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useActionState, useState } from "react";
-import { useFormStatus } from "react-dom";
 
+import { ConfirmSubmitForm } from "@/components/spendwise/confirm-dialog";
 import {
   CATEGORY_COLORS,
   CATEGORY_KINDS,
@@ -297,39 +297,16 @@ export function CategoryDialog({
   );
 }
 
-function DeleteSubmit() {
-  const { pending } = useFormStatus();
-
-  return (
-    <button
-      type="submit"
-      disabled={pending}
-      aria-label="Delete category"
-      title="Delete category"
-      className="grid size-8 place-items-center rounded-lg transition hover:bg-black/5 disabled:opacity-50 dark:hover:bg-white/10"
-      style={{ color: "var(--danger)" }}
-    >
-      <Trash2 size={15} />
-    </button>
-  );
-}
-
 export function CategoryDeleteForm({ category }: { category: CategoryItem }) {
   return (
-    <form
+    <ConfirmSubmitForm
       action={deleteCategory}
-      onSubmit={(event) => {
-        if (
-          !window.confirm(
-            `Delete "${category.name}"? Its expenses will move to Other and its category budgets will be removed.`,
-          )
-        ) {
-          event.preventDefault();
-        }
-      }}
-    >
-      <input type="hidden" name="id" value={category.id ?? ""} />
-      <DeleteSubmit />
-    </form>
+      fields={{ id: category.id ?? "" }}
+      label="Delete category"
+      icon={<Trash2 size={15} />}
+      title={`Delete "${category.name}"?`}
+      description="Its expenses will move to Other and its category budgets will be removed."
+      confirmLabel="Delete category"
+    />
   );
 }

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useActionState, useState } from "react";
 import { useFormStatus } from "react-dom";
 
+import { ConfirmSubmitForm } from "@/components/spendwise/confirm-dialog";
 import type {
   RecurringCategoryOption,
   RecurringItem,
@@ -353,40 +354,17 @@ export function RecurringDialog({
   );
 }
 
-function DeleteSubmit() {
-  const { pending } = useFormStatus();
-
-  return (
-    <button
-      type="submit"
-      disabled={pending}
-      aria-label="Delete recurring plan"
-      title="Delete recurring plan"
-      className="grid size-8 place-items-center rounded-lg transition hover:bg-black/5 disabled:opacity-50 dark:hover:bg-white/10"
-      style={{ color: "var(--danger)" }}
-    >
-      <Trash2 size={15} />
-    </button>
-  );
-}
-
 export function RecurringDeleteForm({ item }: { item: RecurringItem }) {
   return (
-    <form
+    <ConfirmSubmitForm
       action={deleteRecurring}
-      onSubmit={(event) => {
-        if (
-          !window.confirm(
-            `Delete "${item.name}"? Transactions it already generated stay in your history.`,
-          )
-        ) {
-          event.preventDefault();
-        }
-      }}
-    >
-      <input type="hidden" name="id" value={item.id} />
-      <DeleteSubmit />
-    </form>
+      fields={{ id: item.id }}
+      label="Delete recurring plan"
+      icon={<Trash2 size={15} />}
+      title={`Delete "${item.name}"?`}
+      description="Transactions it already generated stay in your history."
+      confirmLabel="Delete plan"
+    />
   );
 }
 

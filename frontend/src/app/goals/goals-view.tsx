@@ -14,6 +14,7 @@ import {
 import Link from "next/link";
 import { useFormStatus } from "react-dom";
 
+import { ConfirmSubmitForm } from "@/components/spendwise/confirm-dialog";
 import { Metric, Progress, Section } from "@/components/spendwise/ui";
 import type { ContributionRow, GoalRow, GoalsData } from "@/lib/data/goals";
 import { formatExpenseDate } from "@/lib/dates";
@@ -213,27 +214,17 @@ function GoalCard({
             />
           </form>
 
-          <form
+          <ConfirmSubmitForm
             action={deleteGoal}
-            onSubmit={(event) => {
-              if (
-                !window.confirm(
-                  `Delete "${goal.name}"? Its ${goal.contributionCount} contribution${
-                    goal.contributionCount === 1 ? "" : "s"
-                  } will be deleted too. Archive it instead if you want to keep the history.`,
-                )
-              ) {
-                event.preventDefault();
-              }
-            }}
-          >
-            <input type="hidden" name="id" value={goal.id} />
-            <PendingIcon
-              icon={<Trash2 size={15} />}
-              label="Delete goal"
-              className="hover:text-[var(--danger)]"
-            />
-          </form>
+            fields={{ id: goal.id }}
+            label="Delete goal"
+            icon={<Trash2 size={15} />}
+            title={`Delete "${goal.name}"?`}
+            description={`Its ${goal.contributionCount} contribution${
+              goal.contributionCount === 1 ? "" : "s"
+            } will be deleted too. Archive it instead if you want to keep the history.`}
+            confirmLabel="Delete goal"
+          />
         </div>
       </div>
     </div>
@@ -283,25 +274,18 @@ function ContributionList({
             >
               <Pencil size={14} />
             </Link>
-            <form
+            <ConfirmSubmitForm
               action={deleteContribution}
-              onSubmit={(event) => {
-                if (
-                  !window.confirm(
-                    `Remove this ${formatMoney(contribution.amount, currency)} contribution?`,
-                  )
-                ) {
-                  event.preventDefault();
-                }
-              }}
-            >
-              <input type="hidden" name="id" value={contribution.id} />
-              <PendingIcon
-                icon={<Trash2 size={14} />}
-                label="Remove contribution"
-                className="hover:text-[var(--danger)]"
-              />
-            </form>
+              fields={{ id: contribution.id }}
+              label="Remove contribution"
+              icon={<Trash2 size={14} />}
+              title="Remove this contribution?"
+              description={`${formatMoney(
+                contribution.amount,
+                currency,
+              )} will come off ${contribution.goalName}'s saved total.`}
+              confirmLabel="Remove contribution"
+            />
           </div>
         </div>
       ))}

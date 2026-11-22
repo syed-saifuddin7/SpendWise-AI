@@ -13,6 +13,7 @@ import {
 import Link from "next/link";
 import { useFormStatus } from "react-dom";
 
+import { ConfirmSubmitForm } from "@/components/spendwise/confirm-dialog";
 import { Metric, Section } from "@/components/spendwise/ui";
 import type { WalletRow, WalletsData } from "@/lib/data/wallets";
 import { formatMoney } from "@/lib/finance";
@@ -156,25 +157,15 @@ function WalletCard({
             />
           </form>
 
-          <form
+          <ConfirmSubmitForm
             action={deleteWallet}
-            onSubmit={(event) => {
-              if (
-                !window.confirm(
-                  `Delete "${wallet.name}"? If it has transactions it will be archived instead, so your history stays intact.`,
-                )
-              ) {
-                event.preventDefault();
-              }
-            }}
-          >
-            <input type="hidden" name="id" value={wallet.id} />
-            <PendingIcon
-              icon={<Trash2 size={15} />}
-              label="Delete wallet"
-              className="hover:text-[var(--danger)]"
-            />
-          </form>
+            fields={{ id: wallet.id }}
+            label="Delete wallet"
+            icon={<Trash2 size={15} />}
+            title={`Delete "${wallet.name}"?`}
+            description="If it has transactions it will be archived instead, so your history stays intact."
+            confirmLabel="Delete wallet"
+          />
         </div>
       </div>
     </div>

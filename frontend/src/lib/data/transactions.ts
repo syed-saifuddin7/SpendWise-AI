@@ -23,8 +23,8 @@ import type {
   TransactionType,
   WalletRecord,
   WalletType,
-} from "@/lib/types";
-import { isTransactionType } from "@/lib/types";
+} from "@/types";
+import { isTransactionType } from "@/types";
 
 export type TransactionCategory = {
   id: number | null;

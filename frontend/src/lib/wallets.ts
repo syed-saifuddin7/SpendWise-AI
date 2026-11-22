@@ -1,4 +1,4 @@
-import type { TransactionRecord, WalletRecord, WalletType } from "@/lib/types";
+import type { TransactionRecord, WalletRecord, WalletType } from "@/types";
 
 export const WALLET_META: Record<
   WalletType,

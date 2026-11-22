@@ -3,49 +3,23 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTheme } from "next-themes";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import {
-  LayoutDashboard,
   ArrowLeftRight,
-  Wallet,
-  WalletCards,
-  ChartNoAxesCombined,
-  CalendarDays,
-  FileText,
-  Settings,
-  Repeat2,
-  Tags,
-  Upload,
-  Sparkles,
-  Target,
-  CreditCard,
-  Plus,
-  Menu,
-  Sun,
-  Moon,
-  Search,
   Bell,
+  LayoutDashboard,
   LogOut,
+  Menu,
+  Moon,
+  Plus,
+  Search,
+  Sparkles,
+  Sun,
   X,
 } from "lucide-react";
 
-const nav = [
-  ["Dashboard", "/dashboard", LayoutDashboard],
-  ["Transactions", "/transactions", ArrowLeftRight],
-  ["Wallets", "/wallets", Wallet],
-  ["Budgets", "/budgets", WalletCards],
-  ["Goals", "/goals", Target],
-  ["Bills & Subscriptions", "/bills", CreditCard],
-  ["Calendar", "/calendar", CalendarDays],
-  ["Analytics", "/analytics", ChartNoAxesCombined],
-  ["Monthly Summary", "/monthly-summary", CalendarDays],
-  ["Reports", "/reports", FileText],
-  ["Recurring", "/recurring", Repeat2],
-  ["Categories", "/categories", Tags],
-  ["Import", "/import", Upload],
-  ["SpendWise AI", "/ai", Sparkles],
-  ["Settings", "/settings", Settings],
-] as const;
+import { NAV_ITEMS, QuickAddMenu } from "@/features";
+import { useEscapeKey } from "@/hooks";
 
 type ShellUser = {
   name: string;
@@ -67,7 +41,6 @@ export function Shell({
   const { setTheme, resolvedTheme } = useTheme();
   const [mobile, setMobile] = useState(false);
   const [quick, setQuick] = useState(false);
-  const quickDialogRef = useRef<HTMLDivElement>(null);
   const quickTriggerRef = useRef<HTMLElement | null>(null);
 
   function openQuick(trigger: HTMLElement | null) {
@@ -75,78 +48,7 @@ export function Shell({
     setQuick(true);
   }
 
-  // The quick-add panel is a real dialog: Escape closes it, focus moves inside
-  // while it's open, Tab cycles within it, and focus returns to whatever opened
-  // it. Without this it was a div that happened to look like a modal.
-  useEffect(() => {
-    if (!quick) return;
-
-    const dialog = quickDialogRef.current;
-    const focusable = () =>
-      [
-        ...(dialog?.querySelectorAll<HTMLElement>(
-          'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])',
-        ) ?? []),
-      ];
-
-    dialog?.focus();
-
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        setQuick(false);
-        return;
-      }
-
-      if (event.key !== "Tab") return;
-
-      const items = focusable();
-      if (!items.length) return;
-
-      const first = items[0];
-      const last = items[items.length - 1];
-      const active = document.activeElement;
-
-      if (!dialog?.contains(active)) {
-        event.preventDefault();
-        (event.shiftKey ? last : first).focus();
-        return;
-      }
-
-      if (event.shiftKey && (active === first || active === dialog)) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && active === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    }
-
-    document.addEventListener("keydown", handleKeyDown);
-
-    return () => {
-      document.removeEventListener("keydown", handleKeyDown);
-      document.body.style.overflow = previousOverflow;
-
-      if (quickTriggerRef.current?.isConnected) {
-        quickTriggerRef.current.focus();
-      }
-    };
-  }, [quick]);
-
-  useEffect(() => {
-    if (!mobile) return;
-
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") setMobile(false);
-    }
-
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [mobile]);
+  useEscapeKey(mobile, () => setMobile(false));
 
   const displayName = user?.name || "SpendWise User";
   const displayEmail = user?.email || "Personal workspace";
@@ -166,7 +68,7 @@ export function Shell({
       >
         <Brand />
         <nav className="flex-1 overflow-y-auto px-3 py-3">
-          {nav.map(([label, href, Icon], index) => {
+          {NAV_ITEMS.map(([label, href, Icon], index) => {
             const active = pathname === href;
 
             return (
@@ -380,7 +282,7 @@ export function Shell({
                 <X />
               </button>
             </div>
-            {nav.map(([label, href, Icon]) => (
+            {NAV_ITEMS.map(([label, href, Icon]) => (
               <Link
                 key={href}
                 href={href}
@@ -395,97 +297,11 @@ export function Shell({
         </div>
       )}
 
-      {quick && (
-        <div
-          className="fixed inset-0 z-50 grid place-items-end bg-black/40 p-4 md:place-items-center"
-          onClick={() => setQuick(false)}
-        >
-          <div
-            ref={quickDialogRef}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="quick-add-title"
-            tabIndex={-1}
-            onClick={(event) => event.stopPropagation()}
-            className="sw-card sw-pop w-full max-w-md overflow-hidden outline-none"
-          >
-            <div
-              className="sw-hero p-5"
-              style={{ borderBottom: "1px solid var(--line)" }}
-            >
-              <div className="flex items-center justify-between">
-                <div>
-                  <h2 id="quick-add-title" className="text-xl font-bold">
-                    Quick Add
-                  </h2>
-                  <p className="text-sm sw-muted">
-                    What would you like to add?
-                  </p>
-                </div>
-                <button
-                  onClick={() => setQuick(false)}
-                  aria-label="Close quick add"
-                >
-                  <X />
-                </button>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3 p-5">
-              {[
-                ["Expense", "💸", "/transactions?add=1&kind=expense"],
-                ["Income", "💵", "/transactions?add=1&kind=income"],
-                ["Transfer", "↔️", "/transactions?add=1&kind=transfer"],
-                ["Scan Receipt", "🧾", "/import"],
-                ["Reports", "📄", "/reports"],
-                ["Ask AI", "✨", "/ai"],
-              ].map(([label, emoji, href]) => (
-                <Link
-                  key={label}
-                  href={href}
-                  onClick={() => setQuick(false)}
-                  className="rounded-2xl border p-4 text-left transition hover:-translate-y-0.5 hover:border-[var(--brand)] hover:shadow-sm"
-                  style={{ borderColor: "var(--line)" }}
-                >
-                  <span className="text-2xl">{emoji}</span>
-                  <div className="mt-2 font-semibold">{label}</div>
-                </Link>
-              ))}
-
-              <button
-                type="button"
-                disabled
-                aria-describedby="quick-voice-note"
-                title="Voice logging arrives in Phase 27"
-                className="col-span-2 flex cursor-not-allowed items-center gap-3 rounded-2xl border border-dashed p-4 text-left opacity-70"
-                style={{ borderColor: "var(--line)" }}
-              >
-                <span className="text-2xl">🎙️</span>
-                <span className="min-w-0 flex-1">
-                  <span className="block font-semibold">Voice</span>
-                  <span className="block text-xs sw-muted">
-                    Say it instead of typing it
-                  </span>
-                </span>
-                <span
-                  className="shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide sw-muted"
-                  style={{ borderColor: "var(--line)" }}
-                >
-                  Phase 27
-                </span>
-              </button>
-
-              <p
-                id="quick-voice-note"
-                className="col-span-2 text-xs leading-5 sw-muted"
-              >
-                Expense, income, transfers and receipts work today. Voice
-                logging lands in Phase 27 with the speech pipeline.
-              </p>
-            </div>
-          </div>
-        </div>
-      )}
+      <QuickAddMenu
+        open={quick}
+        onClose={() => setQuick(false)}
+        triggerRef={quickTriggerRef}
+      />
     </div>
   );
 }

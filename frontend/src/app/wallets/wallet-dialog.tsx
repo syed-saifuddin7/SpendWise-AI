@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useActionState, useState } from "react";
 
 import type { WalletRow } from "@/lib/data/wallets";
-import { WALLET_TYPES, type WalletType } from "@/lib/types";
+import { WALLET_TYPES, type WalletType } from "@/types";
 import { WALLET_META } from "@/lib/wallets";
 
 import { saveWallet } from "./actions";

@@ -12,6 +12,7 @@ import {
 import { useActionState, useState } from "react";
 import { useFormStatus } from "react-dom";
 
+import { ConfirmSubmitForm } from "@/components/spendwise/confirm-dialog";
 import type {
   BudgetCategoryOption,
   BudgetCategoryRow,
@@ -289,23 +290,6 @@ export function CategoryBudgetForm({
   );
 }
 
-function DeleteSubmit() {
-  const { pending } = useFormStatus();
-
-  return (
-    <button
-      type="submit"
-      disabled={pending}
-      aria-label="Remove category budget"
-      title="Remove category budget"
-      className="grid size-8 place-items-center rounded-lg transition hover:bg-black/5 disabled:opacity-50 dark:hover:bg-white/10"
-      style={{ color: "var(--danger)" }}
-    >
-      <Trash2 size={15} />
-    </button>
-  );
-}
-
 export function DeleteCategoryBudgetForm({
   month,
   category,
@@ -314,22 +298,15 @@ export function DeleteCategoryBudgetForm({
   category: string;
 }) {
   return (
-    <form
+    <ConfirmSubmitForm
       action={deleteCategoryBudget}
-      onSubmit={(event) => {
-        if (
-          !window.confirm(
-            `Remove the ${category} budget for this month? Your expenses will stay untouched.`,
-          )
-        ) {
-          event.preventDefault();
-        }
-      }}
-    >
-      <input type="hidden" name="month" value={month} />
-      <input type="hidden" name="category" value={category} />
-      <DeleteSubmit />
-    </form>
+      fields={{ month, category }}
+      label="Remove category budget"
+      icon={<Trash2 size={15} />}
+      title={`Remove ${category} budget?`}
+      description="This month's budget for this category will be removed. Your expenses will stay untouched."
+      confirmLabel="Remove budget"
+    />
   );
 }
 

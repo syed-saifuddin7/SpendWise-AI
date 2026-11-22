@@ -16,7 +16,7 @@ import type {
   GoalRecord,
   TransactionRecord,
   WalletRecord,
-} from "@/lib/types";
+} from "@/types";
 import { summarizeGoal, type GoalStatus } from "@/lib/goals";
 import { summarizeWallet } from "@/lib/wallets";
 

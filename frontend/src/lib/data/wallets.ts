@@ -8,7 +8,7 @@ import {
   monthRange,
 } from "@/lib/dates";
 import { createClient } from "@/lib/supabase/server";
-import type { WalletRecord, WalletType } from "@/lib/types";
+import type { WalletRecord, WalletType } from "@/types";
 import { summarizeWallet, type WalletMovementTransaction } from "@/lib/wallets";
 
 export type WalletRow = {

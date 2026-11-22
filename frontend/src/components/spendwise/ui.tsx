@@ -8,7 +8,7 @@ import {
 
 import { categoryEmoji } from "@/lib/categories";
 import { formatMoney } from "@/lib/finance";
-import type { TransactionType } from "@/lib/types";
+import type { TransactionType } from "@/types";
 
 import { money, txns } from "./data";
 

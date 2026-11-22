@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { TRANSFER_CATEGORY_NAME } from "@/lib/categories";
 import { isValidDateKey, monthKeyOf } from "@/lib/dates";
 import { createClient } from "@/lib/supabase/server";
-import { isTransactionType, type TransactionType } from "@/lib/types";
+import { isTransactionType, type TransactionType } from "@/types";
 
 export type TransactionFormState = { error: string } | undefined;
 

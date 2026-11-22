@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { todayKey } from "@/lib/dates";
 import { summarizeGoal, type GoalStatus } from "@/lib/goals";
 import { createClient } from "@/lib/supabase/server";
-import type { GoalContributionRecord, GoalRecord } from "@/lib/types";
+import type { GoalContributionRecord, GoalRecord } from "@/types";
 
 export type GoalRow = {
   id: number;

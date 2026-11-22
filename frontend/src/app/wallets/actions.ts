@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 
 import { isSupportedCurrency } from "@/lib/settings";
 import { createClient } from "@/lib/supabase/server";
-import { isWalletType } from "@/lib/types";
+import { isWalletType } from "@/types";
 
 export type WalletFormState = { error: string } | undefined;
 

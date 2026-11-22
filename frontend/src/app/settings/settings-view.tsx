@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 
+import { NoticeToast } from "@/components/spendwise/notice-toast";
 import { Section } from "@/components/spendwise/ui";
 import type { SettingsData } from "@/lib/data/settings";
 import { formatExpenseDate } from "@/lib/dates";
@@ -51,6 +52,9 @@ export function SettingsView({ data }: { data: SettingsData }) {
 
   return (
     <div>
+      {data.notice && (
+        <NoticeToast type={data.notice.type} message={data.notice.message} />
+      )}
       {data.notice && (
         <div
           className="sw-enter mb-4 flex items-center gap-2 rounded-xl px-4 py-3 text-sm"

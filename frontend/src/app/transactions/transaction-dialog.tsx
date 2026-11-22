@@ -16,7 +16,7 @@ import type {
   TransactionWallet,
 } from "@/lib/data/transactions";
 import { todayKey } from "@/lib/dates";
-import type { TransactionType } from "@/lib/types";
+import type { TransactionType } from "@/types";
 import { walletMeta } from "@/lib/wallets";
 
 import { saveTransaction } from "./actions";

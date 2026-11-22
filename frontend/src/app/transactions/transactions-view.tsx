@@ -15,9 +15,9 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useFormStatus } from "react-dom";
 import { useState, useTransition } from "react";
 
+import { ConfirmSubmitForm } from "@/components/spendwise/confirm-dialog";
 import { Metric, Section } from "@/components/spendwise/ui";
 import { categoryEmoji } from "@/lib/categories";
 import type {
@@ -26,7 +26,7 @@ import type {
 } from "@/lib/data/transactions";
 import { formatExpenseDate, monthLabel } from "@/lib/dates";
 import { formatMoney } from "@/lib/finance";
-import type { TransactionType } from "@/lib/types";
+import type { TransactionType } from "@/types";
 import { walletMeta } from "@/lib/wallets";
 
 import { deleteTransaction } from "./actions";
@@ -58,22 +58,6 @@ function buildUrl(
   }
 
   return `/transactions?${params.toString()}`;
-}
-
-function DeleteButton() {
-  const { pending } = useFormStatus();
-
-  return (
-    <button
-      type="submit"
-      disabled={pending}
-      aria-label="Delete transaction"
-      title="Delete transaction"
-      className="grid size-8 place-items-center rounded-lg transition hover:bg-black/5 hover:text-[var(--danger)] disabled:opacity-50 dark:hover:bg-white/10"
-    >
-      <Trash2 size={15} />
-    </button>
-  );
 }
 
 function TransactionIcon({ transaction }: { transaction: LedgerTransaction }) {
@@ -536,30 +520,18 @@ export function TransactionsView({ data }: { data: TransactionsData }) {
                         <Pencil size={15} />
                       </Link>
 
-                      <form
+                      <ConfirmSubmitForm
                         action={deleteTransaction}
-                        onSubmit={(event) => {
-                          if (
-                            !window.confirm(
-                              `Delete "${transaction.name}"? This cannot be undone.`,
-                            )
-                          ) {
-                            event.preventDefault();
-                          }
+                        fields={{
+                          id: transaction.id,
+                          month: data.monthKey,
                         }}
-                      >
-                        <input
-                          type="hidden"
-                          name="id"
-                          value={String(transaction.id)}
-                        />
-                        <input
-                          type="hidden"
-                          name="month"
-                          value={data.monthKey}
-                        />
-                        <DeleteButton />
-                      </form>
+                        label="Delete transaction"
+                        icon={<Trash2 size={15} />}
+                        title={`Delete "${transaction.name}"?`}
+                        description="This cannot be undone. Your wallet balances will be updated."
+                        confirmLabel="Delete transaction"
+                      />
                     </div>
                   </div>
                 ))}

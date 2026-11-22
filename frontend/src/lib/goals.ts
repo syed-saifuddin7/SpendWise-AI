@@ -1,4 +1,4 @@
-import type { GoalContributionRecord, GoalRecord } from "@/lib/types";
+import type { GoalContributionRecord, GoalRecord } from "@/types";
 
 const MS_PER_DAY = 86_400_000;
 const DAYS_PER_MONTH = 30.4375;
