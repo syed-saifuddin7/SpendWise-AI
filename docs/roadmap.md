@@ -1,0 +1,155 @@
+# SpendWise v2.0 roadmap
+
+Source of truth: the checklist supplied by Syed. Legend: ✅ done · 🟨 partial · ⬜ not started.
+
+Last reconciled: 2026-11-23. Phase 24 items 24.3/24.6/24.7 are now complete, and Phase 30.1 shipped as `e33fa14`.
+
+## TL;DR
+
+| Phase | Status |
+| --- | --- |
+| 23 — Product design & architecture | ✅ Done |
+| 24 — Frontend foundation | ✅ Done |
+| 25 — Auth, security & money model | 🟨 Done except cross-user attack test |
+| 26 — Core finance + dashboard | ✅ Complete — gate met |
+| 27 — Smart transaction capture | ⬜ Not started |
+| 28 — Financial intelligence | ⬜ Not started |
+| 29 — SpendWise AI v3 | ⬜ Not started |
+| 30 — Full app experience | 🟨 Shell + PWA foundation only |
+| 31 — Security, migration & testing | 🟨 RLS + local harness in place |
+| 32 — Release | ⬜ Not started |
+
+## Phase 23 — Product design & architecture ✅
+
+- ✅ 23.1 Freeze v1.1 / create v2.0-dev
+- ✅ 23.2 Lock stack (Next.js, TS, Tailwind, Supabase, Gemini plan)
+- ✅ 23.3 Financial model: Transaction → expense / income / transfer + wallets
+- ✅ 23.4 Navigation finalized (sidebar + mobile bottom nav)
+- ✅ 23.5 Design system: charts, icons, animations, themes, empty/error states
+- ✅ 23.6 Database v2 plan (new tables mapped)
+- ✅ 23.7 Migration plan (expenses → transactions, archive preserved)
+
+**Gate:** Plan approved before coding — met.
+
+## Phase 24 — New frontend foundation ✅
+
+- ✅ 24.1 v2.0-dev branch
+- ✅ 24.2 Next.js + TS + Tailwind + ESLint + env setup
+- ✅ 24.3 Architecture split — `app/`, `components/`, `lib/`, plus `features/`, `services/`, `hooks/`, `types/`
+- ✅ 24.4 Responsive shell: desktop sidebar, mobile bottom nav, header, user menu
+- ✅ 24.5 Light / dark / system theme
+- ✅ 24.6 UX primitives — dialogs, empty states, toasts, loading skeletons, reusable confirms, route error/not-found states
+- ✅ 24.7 Staging deployment — Vercel project `spendwise-v2-staging`, deployed and smoke-tested
+
+**Gate:** Shell works on desktop/tablet/mobile — met.
+
+## Phase 25 — Auth, security & money model 🟨
+
+- ✅ 25.1 Supabase Auth v2
+- ✅ 25.2 Persistent auth + protected routes
+- ✅ 25.3 Wallets (create/edit/archive/restore, opening balances)
+- ✅ 25.4 Unified transactions ledger
+- ✅ 25.5 Transaction CRUD (income/expense/transfer)
+- ✅ 25.6 Cash flow + balances
+- 🟨 25.7 RLS v2 — policies in migrations; every query explicitly `.eq("user_id", ...)`, but the User A / User B attack test needs a second account
+
+**Gate:** One user cannot see another's data — implemented, not yet attack-proven.
+
+## Phase 26 — Core finance + dashboard ✅
+
+- ✅ 26.1 Categories v2 — custom CRUD, emoji icons, 12-colour palette, expense/income/both kinds
+- ✅ 26.2 Monthly budget + improved progress bars
+- ✅ 26.3 Category budgets with % display
+- ✅ 26.4 Recurring transactions — expense and income
+- ✅ 26.5 Savings goals — target, current, deadline, %, remaining, projected completion date
+- ✅ 26.6 Goal contributions + history
+- ✅ 26.7 Dashboard v2 — all cards including the new Upcoming Bills
+- ✅ 26.8 Universal Quick Add — real dialog, all actions; Voice shown as an honest disabled “Phase 27” slot
+
+**Gate:** Complete personal-finance tracker without AI — met.
+
+## Phase 27 — Smart transaction capture ⬜
+
+- ⬜ 27.1 Receipt scanner (AI vision → review → confirm)
+- ⬜ 27.2 Receipt storage in Supabase Storage with RLS
+- ⬜ 27.3 Voice expense logging (“I spent ₹180 on lunch today”)
+- ⬜ 27.4 Natural-language quick add (“Swiggy 450 yesterday”)
+- ⬜ 27.5 Smart auto-categorization + learning from corrections
+- ⬜ 27.6 Bank statement import (CSV/PDF)
+- ⬜ 27.7 Import batches + undo entire import
+- ⬜ 27.8 Duplicate protection
+
+`/import` is still a set of decorative cards. Blocked on AI key + Storage bucket.
+
+## Phase 28 — Financial intelligence ⬜
+
+- ⬜ 28.1 Analytics v3 — `/analytics` is a placeholder
+- ⬜ 28.2 Monthly Summary v2 — `/monthly-summary` is a placeholder
+- 🟨 28.3 Health Score v2 — v1 score exists on the dashboard; not expanded to recurring/goals yet
+- ⬜ 28.4 AI spending forecast
+- ⬜ 28.5 Smart spending alerts
+- ⬜ 28.6 Subscription manager
+- ⬜ 28.7 Upcoming bills calendar — `/calendar` is a placeholder
+- ⬜ 28.8 What-if simulator
+
+## Phase 29 — SpendWise AI v3 ⬜
+
+- ⬜ 29.1 Structured AI architecture
+- ⬜ 29.2 Better financial Q&A
+- ⬜ 29.3 AI actions v3
+- ⬜ 29.4 Confirmation layer (AI proposes → validate → preview → confirm)
+- ⬜ 29.5 Financial memory (visible/editable/deletable)
+- ⬜ 29.6 Proactive dashboard insights
+- ⬜ 29.7 Activity log
+- ⬜ 29.8 Undo system
+
+`/ai` is a 2-line placeholder. Needs the same AI key as Phase 27.
+
+## Phase 30 — Full app experience 🟨
+
+- ✅ 30.1 PWA — manifest, icons, install prompt eligibility, standalone mode (`e33fa14`)
+- 🟨 30.2 Mobile-first experience — responsive shell + bottom nav exist; no purpose-built mobile screens
+- ⬜ 30.3 Notifications + preferences
+- ⬜ 30.4 Offline mode / local queue
+- ⬜ 30.5 Offline conflict handling
+- ⬜ 30.6 Universal search
+- ⬜ 30.7 Dashboard customization (rearrange/hide cards)
+- ⬜ 30.8 Full account export (CSV/JSON/ZIP)
+- 🟨 30.9 Basic multi-currency — display currency + wallet currency exist; no per-transaction original currency / conversion metadata
+- ⬜ 30.10 Android native wrapper — Capacitor or Trusted Web Activity producing a signed APK/AAB for direct install or Play Store
+- ⬜ 30.11 Desktop installers — Tauri preferred for small binaries, Electron as fallback; Windows/macOS/Linux targets
+- ⬜ 30.12 Native release pipeline — app icons, splash screens, signing keys, update channel, store metadata
+
+30.1 makes the app installable from the browser. 30.10–30.12 are the actual downloadable binaries/store packages.
+
+## Phase 31 — Security, migration & final testing 🟨
+
+- 🟨 31.1 RLS audit — policies written, not formally audited table-by-table
+- ⬜ 31.2 Direct cross-user attacks — needs second account
+- ⬜ 31.3 AI security / prompt injection tests
+- ⬜ 31.4 Upload security (size, MIME, malicious content)
+- 🟨 31.5 Secret audit — `.env.local` gitignored; no formal sweep done
+- ⬜ 31.6 v1 → v2 migration rehearsal
+- ⬜ 31.7 Data validation (row counts, totals, zero silent loss)
+- ⬜ 31.8 Cross-device testing
+- 🟨 31.9 Browser testing — Playwright/Chrome only; no Edge/Firefox/Safari/manual phone pass
+- ⬜ 31.10 Offline/sync testing
+- ⬜ 31.11 Performance testing
+- 🟨 31.12 Failure testing — ad-hoc server-drop handling; no systematic failure simulation
+- 🟨 31.13 Complete regression — current local harness: 8 suites, 336/336 passing; grows with each new phase
+
+## Phase 32 — Release ⬜
+
+- ⬜ 32.1 Production DB backup
+- ⬜ 32.2 Production migration
+- ⬜ 32.3 Deploy release candidate
+- ⬜ 32.4 Production smoke test
+- ⬜ 32.5 Existing-user test
+- ⬜ 32.6 Mobile production test
+- ⬜ 32.7 Final security sanity test
+- ⬜ 32.8 Merge v2.0-dev → main
+- ⬜ 32.9 Tag v2.0.0
+- ⬜ 32.10 GitHub Release
+- ⬜ 32.11 Monitor production
+- ⬜ 32.12 Keep rollback path
+- ⬜ 32.13 Release complete 🎉
