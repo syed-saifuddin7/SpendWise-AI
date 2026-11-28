@@ -12,7 +12,7 @@ Last reconciled: 2026-11-28. Phases 23–26 are complete, Phase 25's cross-user 
 | 24 — Frontend foundation | ✅ Done |
 | 25 — Auth, security & money model | ✅ Done — cross-user attack proven |
 | 26 — Core finance + dashboard | ✅ Complete — gate met |
-| 27 — Smart transaction capture | 🟨 Voice/NL capture and duplicate protection live |
+| 27 — Smart transaction capture | 🟨 Voice/NL, CSV import, batch undo and duplicate protection live |
 | 28 — Financial intelligence | ⬜ Not started |
 | 29 — SpendWise AI v3 | ⬜ Not started |
 | 30 — Full app experience | 🟨 Shell + PWA foundation only |
@@ -75,11 +75,11 @@ Last reconciled: 2026-11-28. Phases 23–26 are complete, Phase 25's cross-user 
 - ✅ 27.3 Voice expense logging (“I spent ₹180 on lunch today”) — browser SpeechRecognition + local parser, review step before save
 - ✅ 27.4 Natural-language quick add (“Swiggy 450 yesterday”) — typed or spoken, no AI key needed
 - 🟨 27.5 Smart auto-categorization + learning from corrections — keyword heuristics and owned-category fallback; correction learning not yet persisted
-- ⬜ 27.6 Bank statement import (CSV/PDF)
-- ⬜ 27.7 Import batches + undo entire import
+- 🟨 27.6 Bank statement import (CSV/PDF) — CSV works with header aliases, two date formats and per-row validation; PDF remains gated on a parser/AI provider
+- ✅ 27.7 Import batches + undo entire import — preview, row selection, wallet choice and one-click undo by recorded IDs
 - ✅ 27.8 Duplicate protection — server checks name/amount/date and requires explicit confirmation
 
-`/import` is still a set of decorative cards. Receipt vision and Storage remain blocked on AI key + Storage bucket. Voice/NL capture is live locally and passed a 13/13 browser suite.
+`/import` is now a real CSV import screen with review, duplicate flags and batch undo; its 16/16 browser suite cleaned up all test rows. Voice/NL capture passed a 13/13 browser suite. Receipt vision and Storage remain blocked on AI key + Storage bucket.
 
 ## Phase 28 — Financial intelligence ⬜
 
