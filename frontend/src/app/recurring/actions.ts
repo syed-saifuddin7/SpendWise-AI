@@ -38,6 +38,9 @@ function revalidateRecurringAreas() {
   revalidatePath("/budgets");
   revalidatePath("/analytics");
   revalidatePath("/monthly-summary");
+  revalidatePath("/bills");
+  revalidatePath("/calendar");
+  revalidatePath("/ai");
 }
 
 function friendlyError(message: string) {
