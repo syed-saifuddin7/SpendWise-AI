@@ -2,7 +2,7 @@
 
 Source of truth: the checklist supplied by Syed. Legend: ✅ done · 🟨 partial · ⬜ not started.
 
-Last reconciled: 2026-11-23. Phase 24 items 24.3/24.6/24.7 are now complete, and Phase 30.1 shipped as `e33fa14`.
+Last reconciled: 2026-11-28. Phases 23–26 are complete, Phase 25's cross-user attack proof is green (80/80), and Phase 30.1 shipped as `e33fa14`.
 
 ## TL;DR
 
@@ -10,7 +10,7 @@ Last reconciled: 2026-11-23. Phase 24 items 24.3/24.6/24.7 are now complete, and
 | --- | --- |
 | 23 — Product design & architecture | ✅ Done |
 | 24 — Frontend foundation | ✅ Done |
-| 25 — Auth, security & money model | 🟨 Done except cross-user attack test |
+| 25 — Auth, security & money model | ✅ Done — cross-user attack proven |
 | 26 — Core finance + dashboard | ✅ Complete — gate met |
 | 27 — Smart transaction capture | ⬜ Not started |
 | 28 — Financial intelligence | ⬜ Not started |
@@ -43,7 +43,7 @@ Last reconciled: 2026-11-23. Phase 24 items 24.3/24.6/24.7 are now complete, and
 
 **Gate:** Shell works on desktop/tablet/mobile — met.
 
-## Phase 25 — Auth, security & money model 🟨
+## Phase 25 — Auth, security & money model ✅
 
 - ✅ 25.1 Supabase Auth v2
 - ✅ 25.2 Persistent auth + protected routes
@@ -51,9 +51,9 @@ Last reconciled: 2026-11-23. Phase 24 items 24.3/24.6/24.7 are now complete, and
 - ✅ 25.4 Unified transactions ledger
 - ✅ 25.5 Transaction CRUD (income/expense/transfer)
 - ✅ 25.6 Cash flow + balances
-- 🟨 25.7 RLS v2 — policies in migrations; every query explicitly `.eq("user_id", ...)`, but the User A / User B attack test needs a second account
+- ✅ 25.7 RLS v2 — policies in migrations (`0005`, `0006`); every query explicitly `.eq("user_id", ...)`; User A / User B attack suite passed 80/80 across 10 tables and all cross-account FK probes
 
-**Gate:** One user cannot see another's data — implemented, not yet attack-proven.
+**Gate:** One user cannot see or attach data to another user's rows — attack-proven.
 
 ## Phase 26 — Core finance + dashboard ✅
 
@@ -124,8 +124,8 @@ Last reconciled: 2026-11-23. Phase 24 items 24.3/24.6/24.7 are now complete, and
 
 ## Phase 31 — Security, migration & final testing 🟨
 
-- 🟨 31.1 RLS audit — policies written, not formally audited table-by-table
-- ⬜ 31.2 Direct cross-user attacks — needs second account
+- ✅ 31.1 RLS audit — policies audited table-by-table across the 10 user-data tables
+- ✅ 31.2 Direct cross-user attacks — User A / User B suite passed 80/80, including cross-account FK probes
 - ⬜ 31.3 AI security / prompt injection tests
 - ⬜ 31.4 Upload security (size, MIME, malicious content)
 - 🟨 31.5 Secret audit — `.env.local` gitignored; no formal sweep done
