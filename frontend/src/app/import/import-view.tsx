@@ -5,11 +5,19 @@ import { useMemo, useState } from "react";
 
 import { Section } from "@/components/spendwise/ui";
 import { notifyError, notifySuccess } from "@/services";
+import {
+  getCaptureOptions,
+  saveCapturedTransaction,
+  type CaptureOptions,
+} from "@/features/quick-add/actions";
 import { parseImportCsv, type ParsedImportRow } from "@/lib/capture/parse-csv";
+import type { CapturedDraft } from "@/lib/capture/parse-natural";
+import { todayKey } from "@/lib/dates";
 import { formatMoney } from "@/lib/finance";
 import type { ImportData } from "@/lib/data/import";
 
 import { importTransactions, undoImport } from "./actions";
+import { deleteReceipt, uploadReceipt } from "./receipt-actions";
 
 type Preview = {
   rows: ParsedImportRow[];
@@ -23,13 +31,9 @@ type ImportOutcome = {
   skipped: number;
 };
 
+type Receipt = { path: string; fileName: string };
+
 const GATED_METHODS = [
-  {
-    icon: Camera,
-    title: "Scan receipt",
-    description: "Photograph a bill and review the extracted details.",
-    note: "Needs an AI provider key and a Storage bucket.",
-  },
   {
     icon: FileText,
     title: "PDF statement",
@@ -51,6 +55,12 @@ export function ImportView({ data }: { data: ImportData }) {
   const [error, setError] = useState("");
   const [outcome, setOutcome] = useState<ImportOutcome | null>(null);
   const [pending, setPending] = useState(false);
+
+  const [receipt, setReceipt] = useState<Receipt | null>(null);
+  const [receiptDraft, setReceiptDraft] = useState<CapturedDraft | null>(null);
+  const [captureOptions, setCaptureOptions] = useState<CaptureOptions | null>(null);
+  const [receiptWalletId, setReceiptWalletId] = useState("");
+  const [allowReceiptDuplicate, setAllowReceiptDuplicate] = useState(false);
 
   const duplicates = preview
     ? preview.rows.filter((row) => existing.has(row.fingerprint)).length
@@ -195,6 +205,105 @@ export function ImportView({ data }: { data: ImportData }) {
     }
   }
 
+  async function handleReceipt(file: File | undefined) {
+    if (!file) return;
+
+    setError("");
+    setPending(true);
+
+    try {
+      const uploaded = await uploadReceipt(file);
+      if (!uploaded.ok) {
+        setError(uploaded.error);
+        notifyError(uploaded.error);
+        return;
+      }
+
+      const options = await getCaptureOptions();
+      const category =
+        options.categories.find(
+          (option) => option.kind === "expense" || option.kind === "both",
+        )?.name ?? "Other";
+
+      setCaptureOptions(options);
+      setReceipt({ path: uploaded.path, fileName: file.name });
+      setReceiptDraft({
+        type: "expense",
+        name: file.name.replace(/\.[^.]+$/, "").slice(0, 120) || "Receipt",
+        amount: 0,
+        category,
+        date: todayKey(),
+        description: `Receipt: ${uploaded.path}`,
+      });
+      setReceiptWalletId("");
+      setAllowReceiptDuplicate(false);
+    } catch {
+      const message = "The receipt could not be uploaded. Please try again.";
+      setError(message);
+      notifyError(message);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function saveReceipt() {
+    if (!receipt || !receiptDraft || pending) return;
+
+    if (
+      !Number.isFinite(receiptDraft.amount) ||
+      receiptDraft.amount <= 0
+    ) {
+      setError("Enter a valid amount for this receipt.");
+      return;
+    }
+
+    setPending(true);
+    setError("");
+
+    try {
+      const result = await saveCapturedTransaction({
+        ...receiptDraft,
+        walletId: receiptWalletId ? Number(receiptWalletId) : null,
+        allowDuplicate: allowReceiptDuplicate,
+      });
+
+      if (!result.ok) {
+        setError(result.error);
+        if (result.error.includes("duplicate")) setAllowReceiptDuplicate(true);
+        return;
+      }
+
+      notifySuccess("Receipt saved as a transaction.");
+      setReceipt(null);
+      setReceiptDraft(null);
+      setCaptureOptions(null);
+    } catch {
+      const message = "The receipt could not be saved. Please try again.";
+      setError(message);
+      notifyError(message);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function cancelReceipt() {
+    if (!receipt || pending) return;
+
+    setPending(true);
+
+    try {
+      const result = await deleteReceipt(receipt.path);
+      if (!result.ok) notifyError(result.error);
+    } catch {
+      notifyError("The uploaded receipt could not be removed.");
+    } finally {
+      setReceipt(null);
+      setReceiptDraft(null);
+      setCaptureOptions(null);
+      setPending(false);
+    }
+  }
+
   return (
     <div className="space-y-4">
       {error && (
@@ -243,6 +352,37 @@ export function ImportView({ data }: { data: ImportData }) {
             </p>
           </div>
 
+          <div
+            className="rounded-2xl border p-4"
+            style={{ borderColor: "var(--line)", background: "var(--bg)" }}
+          >
+            <Camera size={26} className="sw-brand" />
+            <h3 className="mt-3 font-bold">Scan receipt</h3>
+            <p className="mt-1 text-sm leading-6 sw-muted">
+              Store a bill privately in your account and review it before it
+              becomes a transaction.
+            </p>
+            <label
+              htmlFor="import-receipt-file"
+              className="mt-4 inline-flex cursor-pointer items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold"
+              style={{ borderColor: "var(--line)" }}
+            >
+              Upload receipt
+            </label>
+            <input
+              id="import-receipt-file"
+              type="file"
+              accept="image/jpeg,image/png,image/webp,application/pdf"
+              aria-label="Receipt file"
+              onChange={(event) => handleReceipt(event.target.files?.[0])}
+              className="sr-only"
+            />
+            <p className="mt-3 text-xs leading-5 sw-muted">
+              JPG, PNG, WEBP or PDF up to 10 MB. AI extraction needs a provider
+              key; manual review works now.
+            </p>
+          </div>
+
           {GATED_METHODS.map(({ icon: Icon, title, description, note }) => (
             <div
               key={title}
@@ -259,6 +399,145 @@ export function ImportView({ data }: { data: ImportData }) {
           ))}
         </div>
       </Section>
+
+      {receipt && receiptDraft && (
+        <Section
+          title="Review receipt"
+          action={
+            <span className="text-xs sw-muted">{receipt.fileName}</span>
+          }
+        >
+          <p
+            className="mb-4 rounded-xl px-3 py-2 text-xs"
+            style={{
+              background: "var(--brand-soft)",
+              color: "var(--brand)",
+            }}
+          >
+            Stored privately in your account. AI extraction is not configured
+            yet, so check every field before saving.
+          </p>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="block text-sm sm:col-span-2">
+              <span className="mb-1 block sw-muted">Name</span>
+              <input
+                value={receiptDraft.name}
+                maxLength={120}
+                onChange={(event) =>
+                  setReceiptDraft({ ...receiptDraft, name: event.target.value })
+                }
+                className="h-10 w-full rounded-xl border bg-transparent px-3"
+                style={{ borderColor: "var(--line)" }}
+              />
+            </label>
+
+            <label className="block text-sm">
+              <span className="mb-1 block sw-muted">Amount</span>
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                value={receiptDraft.amount || ""}
+                onChange={(event) =>
+                  setReceiptDraft({
+                    ...receiptDraft,
+                    amount: Number(event.target.value),
+                  })
+                }
+                className="h-10 w-full rounded-xl border bg-transparent px-3"
+                style={{ borderColor: "var(--line)" }}
+              />
+            </label>
+
+            <label className="block text-sm">
+              <span className="mb-1 block sw-muted">Date</span>
+              <input
+                type="date"
+                value={receiptDraft.date}
+                onChange={(event) =>
+                  setReceiptDraft({ ...receiptDraft, date: event.target.value })
+                }
+                className="h-10 w-full rounded-xl border bg-transparent px-3"
+                style={{ borderColor: "var(--line)" }}
+              />
+            </label>
+
+            <label className="block text-sm">
+              <span className="mb-1 block sw-muted">Category</span>
+              <select
+                value={receiptDraft.category}
+                onChange={(event) =>
+                  setReceiptDraft({
+                    ...receiptDraft,
+                    category: event.target.value,
+                  })
+                }
+                className="h-10 w-full rounded-xl border bg-transparent px-3"
+                style={{ borderColor: "var(--line)" }}
+              >
+                {(captureOptions?.categories ?? []).map((option) => (
+                  <option key={option.id} value={option.name}>
+                    {option.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="block text-sm">
+              <span className="mb-1 block sw-muted">Wallet</span>
+              <select
+                value={receiptWalletId}
+                onChange={(event) => setReceiptWalletId(event.target.value)}
+                className="h-10 w-full rounded-xl border bg-transparent px-3"
+                style={{ borderColor: "var(--line)" }}
+              >
+                <option value="">No wallet</option>
+                {(captureOptions?.wallets ?? []).map((option) => (
+                  <option key={option.id} value={option.id}>
+                    {option.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+
+          {allowReceiptDuplicate && (
+            <label className="mt-3 flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={allowReceiptDuplicate}
+                onChange={(event) =>
+                  setAllowReceiptDuplicate(event.target.checked)
+                }
+              />
+              Save anyway — I know this may be a duplicate.
+            </label>
+          )}
+
+          <div className="mt-5 flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={saveReceipt}
+              disabled={pending}
+              className="inline-flex h-10 items-center gap-2 rounded-xl px-5 text-sm font-semibold text-white transition hover:brightness-110 disabled:opacity-60"
+              style={{ background: "var(--brand)" }}
+            >
+              {pending && <Loader2 size={15} className="animate-spin" />}
+              Save transaction
+            </button>
+            <button
+              type="button"
+              onClick={cancelReceipt}
+              disabled={pending}
+              className="h-10 rounded-xl border px-4 text-sm font-semibold disabled:opacity-60"
+              style={{ borderColor: "var(--line)" }}
+            >
+              Discard receipt
+            </button>
+          </div>
+        </Section>
+      )}
 
       {preview && (
         <Section

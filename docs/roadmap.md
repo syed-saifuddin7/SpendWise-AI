@@ -12,7 +12,7 @@ Last reconciled: 2026-11-28. Phases 23–26 are complete, Phase 25's cross-user 
 | 24 — Frontend foundation | ✅ Done |
 | 25 — Auth, security & money model | ✅ Done — cross-user attack proven |
 | 26 — Core finance + dashboard | ✅ Complete — gate met |
-| 27 — Smart transaction capture | 🟨 Voice/NL, learning, CSV import, batch undo and duplicate protection live |
+| 27 — Smart transaction capture | 🟨 Voice/NL, learning, CSV import, batch undo, duplicate protection and receipt upload live |
 | 28 — Financial intelligence | ⬜ Not started |
 | 29 — SpendWise AI v3 | ⬜ Not started |
 | 30 — Full app experience | 🟨 Shell + PWA foundation only |
@@ -71,7 +71,7 @@ Last reconciled: 2026-11-28. Phases 23–26 are complete, Phase 25's cross-user 
 ## Phase 27 — Smart transaction capture 🟨
 
 - ⬜ 27.1 Receipt scanner (AI vision → review → confirm)
-- ⬜ 27.2 Receipt storage in Supabase Storage with RLS
+- 🟨 27.2 Receipt storage in Supabase Storage with RLS — private `receipts` bucket migration (`0007_receipt_storage.sql`) written for the user to apply; upload + manual review UI live, unverified until the bucket exists
 - ✅ 27.3 Voice expense logging (“I spent ₹180 on lunch today”) — browser SpeechRecognition + local parser, review step before save
 - ✅ 27.4 Natural-language quick add (“Swiggy 450 yesterday”) — typed or spoken, no AI key needed
 - ✅ 27.5 Smart auto-categorization + learning from corrections — keyword heuristics plus learned categories from past merchant entries, disclosed in both voice and import review; correction learning needs no new table
@@ -79,7 +79,7 @@ Last reconciled: 2026-11-28. Phases 23–26 are complete, Phase 25's cross-user 
 - ✅ 27.7 Import batches + undo entire import — preview, row selection, wallet choice and one-click undo by recorded IDs
 - ✅ 27.8 Duplicate protection — server checks name/amount/date and requires explicit confirmation
 
-`/import` is now a real CSV import screen with review, duplicate flags, learned-category hints and batch undo; its 16/16 browser suite cleaned up all test rows. Voice/NL capture passed a 13/13 browser suite and category learning passed 8/8. Receipt vision and Storage remain blocked on AI key + Storage bucket.
+`/import` is now a real CSV import screen with review, duplicate flags, learned-category hints and batch undo; its 17/17 browser suite cleaned up all test rows. Voice/NL capture passed a 13/13 browser suite and category learning passed 8/8. Receipt upload with manual review is wired but needs `0007_receipt_storage.sql` applied; vision extraction needs an AI provider key (Gemini free tier recommended).
 
 ## Phase 28 — Financial intelligence ⬜
 
