@@ -2,7 +2,7 @@
 
 Source of truth: the checklist supplied by Syed. Legend: ✅ done · 🟨 partial · ⬜ not started.
 
-Last reconciled: 2026-11-28. Phases 23–27 are complete, Phase 25's cross-user attack proof is green (80/80), Phase 28.1 shipped as `9685c9d` and 28.2 as `815eb8a`, and Phase 30.1 shipped as `e33fa14`.
+Last reconciled: 2026-11-28. Phases 23–28 are complete, Phase 25's cross-user attack proof is green (80/80), Phase 28 shipped across `9685c9d`, `815eb8a`, `4c875e9`, `ad820e5`, `cdf0497`, `042cfce`, `e662c85` and `03fb264` with all eight staging suites green and zero test rows left, and Phase 30.1 shipped as `e33fa14`.
 
 ## TL;DR
 
@@ -13,7 +13,7 @@ Last reconciled: 2026-11-28. Phases 23–27 are complete, Phase 25's cross-user 
 | 25 — Auth, security & money model | ✅ Done — cross-user attack proven |
 | 26 — Core finance + dashboard | ✅ Complete — gate met |
 | 27 — Smart transaction capture | ✅ Complete — voice/NL, learning, receipt vision, CSV/PDF import, batch undo and duplicate protection verified |
-| 28 — Financial intelligence | 🟨 In progress — 28.1 and 28.2 complete |
+| 28 — Financial intelligence | ✅ Complete — 28.1–28.8 verified on staging |
 | 29 — SpendWise AI v3 | ⬜ Not started |
 | 30 — Full app experience | 🟨 Shell + PWA foundation only |
 | 31 — Security, migration & testing | 🟨 RLS + local harness in place |
@@ -81,16 +81,18 @@ Last reconciled: 2026-11-28. Phases 23–27 are complete, Phase 25's cross-user 
 
 `/import` is a real CSV/PDF import screen with review, duplicate flags, learned-category hints and batch undo; its 18/18 browser suite cleaned up all test rows. Voice/NL capture passed 13/13, category learning 8/8, and Gemini fallback checks 7/7 with no key. On staging, receipt vision read merchant and amount, PDF import read both expense rows, and both flows saved/undid correctly; 10/12 checks passed, with the two misses caused by a harness race against async PDF cleanup and one transient connection reset. Final verification showed 0 leftover test transactions and 0 leftover storage objects. The Gemini key is server-only and never leaves the server.
 
-## Phase 28 — Financial intelligence 🟨
+## Phase 28 — Financial intelligence ✅
 
 - ✅ 28.1 Analytics v3 — Supabase-backed `/analytics` with month filtering, cash-flow trends, categories, merchants and budgets; staging verified 12/12 with temporary data cleaned up (`9685c9d`)
 - ✅ 28.2 Monthly Summary v2 — real Supabase-backed `/monthly-summary` with month review, budget performance, previous-month comparison, top categories, income/savings, highlights and daily chart; staging verified 19/19 with temporary data cleaned up (`815eb8a`)
-- 🟨 28.3 Health Score v2 — v1 score exists on the dashboard; not expanded to recurring/goals yet
-- ⬜ 28.4 AI spending forecast
-- ⬜ 28.5 Smart spending alerts
-- ⬜ 28.6 Subscription manager
-- ⬜ 28.7 Upcoming bills calendar — `/calendar` is a placeholder
-- ⬜ 28.8 What-if simulator
+- ✅ 28.3 Health Score v2 — additive v2 math keeps v1 intact while adding recurring burden and goal momentum; dashboard and budgets explain the 100-point split; staging verified 8/8 with temporary data cleaned up (`4c875e9`)
+- ✅ 28.4 AI spending forecast — deterministic 12-month projection with optional server-only Gemini phrasing and reliable fallback; staging verified 10/10 with temporary data cleaned up (`ad820e5`)
+- ✅ 28.5 Smart spending alerts — derived budget, category, recurring and goal alerts in `/api/alerts`, notification badge and dashboard card; staging verified 9/9 with temporary data cleaned up (`cdf0497`)
+- ✅ 28.6 Subscription manager — `/bills` groups recurring plans by service-like names with monthly/annual totals and upcoming payments; staging verified 10/10 with temporary data cleaned up (`042cfce`)
+- ✅ 28.7 Upcoming bills calendar — real `/calendar` 42-day grid with recurring projections, goals, transactions, day navigation and read-only record links; staging verified 15/15 with temporary data cleaned up (`e662c85`)
+- ✅ 28.8 What-if simulator — client-only `/simulator` with editable baseline, presets, live sliders and no database writes; staging verified 14/14 with temporary data cleaned up (`03fb264`)
+
+All Phase 28 suites passed 66/66 staging browser checks. A final global `SW28%` sweep found 0 test transactions, 0 test recurring plans, 0 test goals and 0 test contributions; the five shipped routes and `/api/alerts` all returned 200 after cleanup.
 
 ## Phase 29 — SpendWise AI v3 ⬜
 
