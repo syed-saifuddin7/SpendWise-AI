@@ -24,6 +24,8 @@ import { getDashboardData } from "@/lib/data/dashboard";
 import { formatMoney } from "@/lib/finance";
 import { dueLabel } from "@/lib/recurring";
 
+import { AlertsCard } from "./alerts-card";
+
 export default async function Page() {
   const data = await getDashboardData();
 
@@ -126,6 +128,10 @@ export default async function Page() {
           good={budgetAvailable ? data.budgetLeft >= 0 : false}
           icon={<TrendingDown size={17} />}
         />
+      </div>
+
+      <div className="mt-4">
+        <AlertsCard />
       </div>
 
       <div className="sw-stagger mt-4 grid gap-4 xl:grid-cols-[1.6fr_1fr]">

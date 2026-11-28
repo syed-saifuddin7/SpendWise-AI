@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTheme } from "next-themes";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeftRight,
   Bell,
@@ -20,6 +20,7 @@ import {
 
 import { NAV_ITEMS, QuickAddMenu } from "@/features";
 import { useEscapeKey } from "@/hooks";
+import type { SpendingAlert } from "@/lib/alerts";
 
 type ShellUser = {
   name: string;
@@ -41,6 +42,8 @@ export function Shell({
   const { setTheme, resolvedTheme } = useTheme();
   const [mobile, setMobile] = useState(false);
   const [quick, setQuick] = useState(false);
+  const [alerts, setAlerts] = useState<SpendingAlert[]>([]);
+  const [alertsOpen, setAlertsOpen] = useState(false);
   const quickTriggerRef = useRef<HTMLElement | null>(null);
 
   function openQuick(trigger: HTMLElement | null) {
@@ -49,10 +52,37 @@ export function Shell({
   }
 
   useEscapeKey(mobile, () => setMobile(false));
+  useEscapeKey(alertsOpen, () => setAlertsOpen(false));
+
+  useEffect(() => {
+    let active = true;
+
+    fetch("/api/alerts", { cache: "no-store" })
+      .then((response) =>
+        response.ok ? response.json() : Promise.resolve({ alerts: [] }),
+      )
+      .then((payload) => {
+        if (!active) return;
+        setAlerts(Array.isArray(payload?.alerts) ? payload.alerts : []);
+      })
+      .catch(() => {
+        if (active) setAlerts([]);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [pathname]);
 
   const displayName = user?.name || "SpendWise User";
   const displayEmail = user?.email || "Personal workspace";
   const initial = displayName.charAt(0).toUpperCase() || "S";
+  const alertColor = (severity: SpendingAlert["severity"]) =>
+    severity === "danger"
+      ? "var(--danger)"
+      : severity === "warning"
+        ? "var(--warn)"
+        : "var(--brand)";
 
   return (
     <div className="min-h-screen md:pl-[250px]">
@@ -152,17 +182,65 @@ export function Shell({
           <span className="sw-muted">Search transactions...</span>
           <kbd className="ml-auto text-xs sw-muted">⌘K</kbd>
         </Link>
-        <button
-          className="relative grid size-9 place-items-center rounded-xl border transition hover:-translate-y-0.5 hover:border-[var(--brand)]"
-          style={{ borderColor: "var(--line)", background: "var(--panel)" }}
-          aria-label="Notifications"
-        >
-          <Bell size={17} />
-          <span
-            className="absolute right-2 top-2 size-1.5 rounded-full"
-            style={{ background: "var(--brand)" }}
-          />
-        </button>
+        <div className="relative">
+          <button
+            onClick={() => setAlertsOpen((open) => !open)}
+            className="relative grid size-9 place-items-center rounded-xl border transition hover:-translate-y-0.5 hover:border-[var(--brand)]"
+            style={{ borderColor: "var(--line)", background: "var(--panel)" }}
+            aria-label={`Notifications (${alerts.length})`}
+            aria-expanded={alertsOpen}
+            aria-haspopup="dialog"
+          >
+            <Bell size={17} />
+            {alerts.length > 0 && (
+              <span
+                className="absolute right-2 top-2 size-1.5 rounded-full"
+                style={{ background: "var(--danger)" }}
+              />
+            )}
+          </button>
+          {alertsOpen && (
+            <div
+              role="dialog"
+              aria-label="Notifications"
+              className="absolute right-0 top-12 z-50 w-[min(22rem,calc(100vw-2rem))] rounded-2xl border p-3 shadow-xl"
+              style={{ borderColor: "var(--line)", background: "var(--panel)" }}
+            >
+              <div className="mb-2 flex items-center justify-between px-1">
+                <b className="text-sm">Spending alerts</b>
+                <span className="text-xs sw-muted">{alerts.length}</span>
+              </div>
+              <div className="max-h-96 space-y-2 overflow-y-auto">
+                {alerts.length === 0 ? (
+                  <p className="px-1 py-6 text-center text-sm sw-muted">
+                    No spending alerts right now. You&apos;re all caught up.
+                  </p>
+                ) : (
+                  alerts.slice(0, 8).map((alert) => (
+                    <Link
+                      key={alert.id}
+                      href={alert.href}
+                      onClick={() => setAlertsOpen(false)}
+                      className="block rounded-xl p-3 transition hover:brightness-95"
+                      style={{ background: "var(--bg)" }}
+                    >
+                      <span className="flex items-center gap-2">
+                        <span
+                          className="size-2 shrink-0 rounded-full"
+                          style={{ background: alertColor(alert.severity) }}
+                        />
+                        <b className="text-sm">{alert.title}</b>
+                      </span>
+                      <span className="mt-1 block text-xs leading-5 sw-muted">
+                        {alert.message}
+                      </span>
+                    </Link>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
+        </div>
         <button
           onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
           className="grid size-9 place-items-center rounded-xl border transition hover:-translate-y-0.5 hover:border-[var(--brand)] hover:text-[var(--brand)]"
