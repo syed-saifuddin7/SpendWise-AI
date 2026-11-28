@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, type RefObject } from "react";
+import { useRef, useState, type RefObject } from "react";
 import { X } from "lucide-react";
 
 import { useModalDialog } from "@/hooks/use-modal-dialog";
+
+import { VoiceCaptureDialog } from "./voice-capture-dialog";
 
 const QUICK_ACTIONS = [
   ["Expense", "💸", "/transactions?add=1&kind=expense"],
@@ -30,15 +32,36 @@ export function QuickAddMenu({
   triggerRef: RefObject<HTMLElement | null>;
 }) {
   const dialogRef = useRef<HTMLDivElement>(null);
+  const [captureOpen, setCaptureOpen] = useState(false);
 
-  useModalDialog({ open, onClose, dialogRef, triggerRef });
+  function closeMenu() {
+    setCaptureOpen(false);
+    onClose();
+  }
+
+  useModalDialog({
+    open: open && !captureOpen,
+    onClose: closeMenu,
+    dialogRef,
+    triggerRef,
+  });
 
   if (!open) return null;
+
+  if (captureOpen) {
+    return (
+      <VoiceCaptureDialog
+        open
+        onClose={closeMenu}
+        triggerRef={triggerRef}
+      />
+    );
+  }
 
   return (
     <div
       className="fixed inset-0 z-50 grid place-items-end bg-black/40 p-4 md:place-items-center"
-      onClick={onClose}
+      onClick={closeMenu}
     >
       <div
         ref={dialogRef}
@@ -60,7 +83,7 @@ export function QuickAddMenu({
               </h2>
               <p className="text-sm sw-muted">What would you like to add?</p>
             </div>
-            <button onClick={onClose} aria-label="Close quick add">
+            <button onClick={closeMenu} aria-label="Close quick add">
               <X />
             </button>
           </div>
@@ -71,7 +94,7 @@ export function QuickAddMenu({
             <Link
               key={label}
               href={href}
-              onClick={onClose}
+              onClick={closeMenu}
               className="rounded-2xl border p-4 text-left transition hover:-translate-y-0.5 hover:border-[var(--brand)] hover:shadow-sm"
               style={{ borderColor: "var(--line)" }}
             >
@@ -82,30 +105,23 @@ export function QuickAddMenu({
 
           <button
             type="button"
-            disabled
+            onClick={() => setCaptureOpen(true)}
             aria-describedby="quick-voice-note"
-            title="Voice logging arrives in Phase 27"
-            className="col-span-2 flex cursor-not-allowed items-center gap-3 rounded-2xl border border-dashed p-4 text-left opacity-70"
+            className="col-span-2 flex items-center gap-3 rounded-2xl border p-4 text-left transition hover:-translate-y-0.5 hover:border-[var(--brand)] hover:shadow-sm"
             style={{ borderColor: "var(--line)" }}
           >
             <span className="text-2xl">🎙️</span>
             <span className="min-w-0 flex-1">
-              <span className="block font-semibold">Voice</span>
+              <span className="block font-semibold">Voice or type it</span>
               <span className="block text-xs sw-muted">
-                Say it instead of typing it
+                “I spent ₹180 on lunch today”
               </span>
-            </span>
-            <span
-              className="shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide sw-muted"
-              style={{ borderColor: "var(--line)" }}
-            >
-              Phase 27
             </span>
           </button>
 
           <p id="quick-voice-note" className="col-span-2 text-xs leading-5 sw-muted">
-            Expense, income, transfers and receipts work today. Voice logging
-            lands in Phase 27 with the speech pipeline.
+            Voice and natural-language capture run locally in your browser and
+            always show a review step before saving.
           </p>
         </div>
       </div>

@@ -12,7 +12,7 @@ Last reconciled: 2026-11-28. Phases 23–26 are complete, Phase 25's cross-user 
 | 24 — Frontend foundation | ✅ Done |
 | 25 — Auth, security & money model | ✅ Done — cross-user attack proven |
 | 26 — Core finance + dashboard | ✅ Complete — gate met |
-| 27 — Smart transaction capture | ⬜ Not started |
+| 27 — Smart transaction capture | 🟨 Voice/NL capture and duplicate protection live |
 | 28 — Financial intelligence | ⬜ Not started |
 | 29 — SpendWise AI v3 | ⬜ Not started |
 | 30 — Full app experience | 🟨 Shell + PWA foundation only |
@@ -68,18 +68,18 @@ Last reconciled: 2026-11-28. Phases 23–26 are complete, Phase 25's cross-user 
 
 **Gate:** Complete personal-finance tracker without AI — met.
 
-## Phase 27 — Smart transaction capture ⬜
+## Phase 27 — Smart transaction capture 🟨
 
 - ⬜ 27.1 Receipt scanner (AI vision → review → confirm)
 - ⬜ 27.2 Receipt storage in Supabase Storage with RLS
-- ⬜ 27.3 Voice expense logging (“I spent ₹180 on lunch today”)
-- ⬜ 27.4 Natural-language quick add (“Swiggy 450 yesterday”)
-- ⬜ 27.5 Smart auto-categorization + learning from corrections
+- ✅ 27.3 Voice expense logging (“I spent ₹180 on lunch today”) — browser SpeechRecognition + local parser, review step before save
+- ✅ 27.4 Natural-language quick add (“Swiggy 450 yesterday”) — typed or spoken, no AI key needed
+- 🟨 27.5 Smart auto-categorization + learning from corrections — keyword heuristics and owned-category fallback; correction learning not yet persisted
 - ⬜ 27.6 Bank statement import (CSV/PDF)
 - ⬜ 27.7 Import batches + undo entire import
-- ⬜ 27.8 Duplicate protection
+- ✅ 27.8 Duplicate protection — server checks name/amount/date and requires explicit confirmation
 
-`/import` is still a set of decorative cards. Blocked on AI key + Storage bucket.
+`/import` is still a set of decorative cards. Receipt vision and Storage remain blocked on AI key + Storage bucket. Voice/NL capture is live locally and passed a 13/13 browser suite.
 
 ## Phase 28 — Financial intelligence ⬜
 
