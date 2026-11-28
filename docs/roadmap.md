@@ -2,7 +2,7 @@
 
 Source of truth: the checklist supplied by Syed. Legend: ✅ done · 🟨 partial · ⬜ not started.
 
-Last reconciled: 2026-11-28. Phases 23–27 are complete, Phase 25's cross-user attack proof is green (80/80), Phase 28.1 shipped as `9685c9d`, and Phase 30.1 shipped as `e33fa14`.
+Last reconciled: 2026-11-28. Phases 23–27 are complete, Phase 25's cross-user attack proof is green (80/80), Phase 28.1 shipped as `9685c9d` and 28.2 as `815eb8a`, and Phase 30.1 shipped as `e33fa14`.
 
 ## TL;DR
 
@@ -13,7 +13,7 @@ Last reconciled: 2026-11-28. Phases 23–27 are complete, Phase 25's cross-user 
 | 25 — Auth, security & money model | ✅ Done — cross-user attack proven |
 | 26 — Core finance + dashboard | ✅ Complete — gate met |
 | 27 — Smart transaction capture | ✅ Complete — voice/NL, learning, receipt vision, CSV/PDF import, batch undo and duplicate protection verified |
-| 28 — Financial intelligence | 🟨 In progress — 28.1 Analytics v3 complete |
+| 28 — Financial intelligence | 🟨 In progress — 28.1 and 28.2 complete |
 | 29 — SpendWise AI v3 | ⬜ Not started |
 | 30 — Full app experience | 🟨 Shell + PWA foundation only |
 | 31 — Security, migration & testing | 🟨 RLS + local harness in place |
@@ -84,7 +84,7 @@ Last reconciled: 2026-11-28. Phases 23–27 are complete, Phase 25's cross-user 
 ## Phase 28 — Financial intelligence 🟨
 
 - ✅ 28.1 Analytics v3 — Supabase-backed `/analytics` with month filtering, cash-flow trends, categories, merchants and budgets; staging verified 12/12 with temporary data cleaned up (`9685c9d`)
-- ⬜ 28.2 Monthly Summary v2 — `/monthly-summary` is a placeholder
+- ✅ 28.2 Monthly Summary v2 — real Supabase-backed `/monthly-summary` with month review, budget performance, previous-month comparison, top categories, income/savings, highlights and daily chart; staging verified 19/19 with temporary data cleaned up (`815eb8a`)
 - 🟨 28.3 Health Score v2 — v1 score exists on the dashboard; not expanded to recurring/goals yet
 - ⬜ 28.4 AI spending forecast
 - ⬜ 28.5 Smart spending alerts
