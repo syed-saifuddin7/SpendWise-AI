@@ -73,6 +73,7 @@ export function ImportView({ data }: { data: ImportData }) {
       const parsed = parseImportCsv(
         await file.text(),
         data.categories.map((category) => category.name),
+        data.categoryHints,
       );
 
       if (!parsed.ok) {
@@ -302,6 +303,11 @@ export function ImportView({ data }: { data: ImportData }) {
               <tbody className="divide-y" style={{ borderColor: "var(--line)" }}>
                 {preview.rows.map((row) => {
                   const isDuplicate = existing.has(row.fingerprint);
+                  const isLearned = data.categoryHints.some(
+                    (hint) =>
+                      hint.name.toLowerCase() === row.name.toLowerCase() &&
+                      hint.category === row.category,
+                  );
                   return (
                     <tr key={row.rowNumber}>
                       <td className="py-2.5">
@@ -328,6 +334,16 @@ export function ImportView({ data }: { data: ImportData }) {
                             }}
                           >
                             Possible duplicate
+                          </span>
+                        ) : isLearned ? (
+                          <span
+                            className="rounded-full px-2 py-0.5 text-xs font-semibold"
+                            style={{
+                              background: "var(--brand-soft)",
+                              color: "var(--brand)",
+                            }}
+                          >
+                            Learned category
                           </span>
                         ) : (
                           <span className="text-xs sw-muted">New</span>

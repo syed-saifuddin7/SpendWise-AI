@@ -66,8 +66,9 @@ export async function importTransactions(
       .eq("is_active", true),
     supabase
       .from("transactions")
-      .select("name,amount,date")
+      .select("name,amount,date,category")
       .eq("user_id", user.id)
+      .order("date", { ascending: false })
       .limit(5000),
   ]);
 
@@ -96,6 +97,23 @@ export async function importTransactions(
     ),
   );
 
+  // A corrected category in the ledger becomes the default for the same
+  // merchant on future imports, without needing a separate rules table.
+  const learnedCategories = new Map<string, string>();
+  for (const row of existingResult.data ?? []) {
+    const name = String(row.name ?? "").trim().toLowerCase();
+    const category = categoryByName.get(String(row.category ?? "").toLowerCase());
+    if (
+      !name ||
+      !category ||
+      !categoryFitsKind(category.kind, "expense") ||
+      learnedCategories.has(name)
+    ) {
+      continue;
+    }
+    learnedCategories.set(name, String(category.name));
+  }
+
   const records: Array<Record<string, unknown>> = [];
   let skipped = 0;
 
@@ -122,10 +140,16 @@ export async function importTransactions(
     }
 
     const requested = categoryByName.get(String(row.category ?? "").toLowerCase());
+    const learnedName = learnedCategories.get(name.toLowerCase());
+    const learned = learnedName
+      ? categoryByName.get(learnedName.toLowerCase())
+      : undefined;
     const category =
       requested && categoryFitsKind(requested.kind, "expense")
         ? requested
-        : fallbackCategory;
+        : learned && categoryFitsKind(learned.kind, "expense")
+          ? learned
+          : fallbackCategory;
 
     const walletId =
       row.walletId != null && ownedWalletIds.has(Number(row.walletId))

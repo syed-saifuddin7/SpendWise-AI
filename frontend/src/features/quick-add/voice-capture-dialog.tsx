@@ -32,12 +32,34 @@ type SpeechWindow = Window & {
   webkitSpeechRecognition?: new () => SpeechRecognitionLike;
 };
 
-const EMPTY_OPTIONS: CaptureOptions = { categories: [], wallets: [] };
+const EMPTY_OPTIONS: CaptureOptions = { categories: [], wallets: [], hints: [] };
+
+function findHint(
+  draft: CapturedDraft,
+  hints: CaptureOptions["hints"],
+) {
+  return hints.find(
+    (hint) =>
+      hint.type === draft.type &&
+      hint.name.toLowerCase() === draft.name.trim().toLowerCase(),
+  );
+}
 
 function resolveCategory(
   draft: CapturedDraft,
   categories: CaptureOptions["categories"],
+  hints: CaptureOptions["hints"],
 ) {
+  const hint = findHint(draft, hints);
+  if (hint) {
+    const learned = categories.find(
+      (category) =>
+        category.name === hint.category &&
+        categoryFitsKind(category.kind, draft.type),
+    );
+    if (learned) return learned.name;
+  }
+
   const exact = categories.find(
     (category) =>
       category.name === draft.category &&
@@ -66,6 +88,7 @@ export function VoiceCaptureDialog({
   const [text, setText] = useState("");
   const [draft, setDraft] = useState<CapturedDraft | null>(null);
   const [options, setOptions] = useState<CaptureOptions>(EMPTY_OPTIONS);
+  const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const [listening, setListening] = useState(false);
@@ -82,10 +105,14 @@ export function VoiceCaptureDialog({
 
     getCaptureOptions()
       .then((result) => {
-        if (active) setOptions(result);
+        if (!active) return;
+        setOptions(result);
+        setReady(true);
       })
       .catch(() => {
-        if (active) setError("Could not load your categories and wallets.");
+        if (!active) return;
+        setError("Could not load your categories and wallets.");
+        setReady(true);
       });
 
     return () => {
@@ -96,6 +123,8 @@ export function VoiceCaptureDialog({
   }, [open]);
 
   function review() {
+    if (!ready) return;
+
     if (!suggestion.ok) {
       setError(suggestion.error);
       return;
@@ -103,7 +132,11 @@ export function VoiceCaptureDialog({
 
     setDraft({
       ...suggestion.draft,
-      category: resolveCategory(suggestion.draft, options.categories),
+      category: resolveCategory(
+        suggestion.draft,
+        options.categories,
+        options.hints,
+      ),
     });
     setError("");
     setAllowDuplicate(false);
@@ -139,7 +172,11 @@ export function VoiceCaptureDialog({
       if (parsed.ok) {
         setDraft({
           ...parsed.draft,
-          category: resolveCategory(parsed.draft, options.categories),
+          category: resolveCategory(
+            parsed.draft,
+            options.categories,
+            options.hints,
+          ),
         });
         setError("");
       } else {
@@ -200,6 +237,9 @@ export function VoiceCaptureDialog({
       (!category.kind && category.name === draft.category)
     );
   });
+
+  const learnedCategory =
+    draft && findHint(draft, options.hints)?.category === draft.category;
 
   return (
     <div
@@ -264,10 +304,12 @@ export function VoiceCaptureDialog({
             <button
               type="button"
               onClick={review}
-              className="h-10 shrink-0 rounded-xl border px-4 text-sm font-semibold"
+              disabled={!ready}
+              aria-label="Review"
+              className="h-10 shrink-0 rounded-xl border px-4 text-sm font-semibold disabled:opacity-60"
               style={{ borderColor: "var(--line)" }}
             >
-              Review
+              {ready ? "Review" : "Loading…"}
             </button>
           </div>
 
@@ -288,6 +330,19 @@ export function VoiceCaptureDialog({
               <p className="text-xs font-semibold uppercase tracking-wide sw-muted">
                 Review before saving
               </p>
+
+              {learnedCategory && (
+                <p
+                  className="rounded-lg px-3 py-2 text-xs"
+                  style={{
+                    background: "var(--brand-soft)",
+                    color: "var(--brand)",
+                  }}
+                >
+                  Category learned from your past entries. Change it if it is
+                  wrong.
+                </p>
+              )}
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="block text-sm">

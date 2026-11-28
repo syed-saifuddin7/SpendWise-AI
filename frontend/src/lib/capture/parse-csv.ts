@@ -14,6 +14,8 @@ export type CsvParseResult =
   | { ok: true; rows: ParsedImportRow[]; skipped: number }
   | { ok: false; error: string };
 
+export type CategoryHint = { name: string; category: string };
+
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const MAX_ROWS = 1000;
 
@@ -136,6 +138,7 @@ function fingerprint(row: Omit<ParsedImportRow, "fingerprint">) {
 export function parseImportCsv(
   fileText: string,
   ownedCategories: string[],
+  categoryHints: CategoryHint[] = [],
 ): CsvParseResult {
   if (new TextEncoder().encode(fileText).length > MAX_FILE_BYTES) {
     return { ok: false, error: "CSV must be 5 MB or smaller." };
@@ -161,6 +164,12 @@ export function parseImportCsv(
   const categoryLookup = new Map(
     ownedCategories.map((name) => [name.trim().toLowerCase(), name]),
   );
+  const hintLookup = new Map(
+    categoryHints.map((hint) => [
+      hint.name.trim().toLowerCase(),
+      hint.category.trim(),
+    ]),
+  );
   const fallbackCategory = ownedCategories[0] ?? "Other";
   const rows: ParsedImportRow[] = [];
   let skipped = 0;
@@ -176,8 +185,13 @@ export function parseImportCsv(
     const amount = parseAmount(cells[mapping.amount] ?? "");
     const date = parseDate(cells[mapping.date] ?? "");
     const requestedCategory = (cells[mapping.category] ?? "").trim();
+    const hintedCategory = hintLookup.get(name.toLowerCase());
     const category =
-      categoryLookup.get(requestedCategory.toLowerCase()) ?? fallbackCategory;
+      categoryLookup.get(requestedCategory.toLowerCase()) ??
+      (hintedCategory && categoryLookup.has(hintedCategory.toLowerCase())
+        ? categoryLookup.get(hintedCategory.toLowerCase())
+        : undefined) ??
+      fallbackCategory;
     const description = (cells[mapping.description] ?? "").trim().slice(0, 500);
 
     if (!name || name.length > 120 || !amount || !date) {

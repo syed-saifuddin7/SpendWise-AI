@@ -2,11 +2,14 @@ import "server-only";
 
 import { redirect } from "next/navigation";
 
+import { categoryFitsKind } from "@/lib/categories";
+import type { CategoryHint } from "@/lib/capture/parse-csv";
 import { createClient } from "@/lib/supabase/server";
 
 export type ImportOption = {
   id: string;
   name: string;
+  kind?: string | null;
 };
 
 export type ImportFingerprint = {
@@ -24,6 +27,7 @@ export type ImportData = {
   categories: ImportOption[];
   wallets: ImportOption[];
   existingFingerprints: string[];
+  categoryHints: CategoryHint[];
 };
 
 function fingerprint(row: ImportFingerprint) {
@@ -64,7 +68,7 @@ export async function getImportData(): Promise<ImportData> {
         .order("name", { ascending: true }),
       supabase
         .from("transactions")
-        .select("name,amount,date")
+        .select("name,amount,date,category,type")
         .eq("user_id", user.id)
         .order("date", { ascending: false })
         .limit(2000),
@@ -77,12 +81,40 @@ export async function getImportData(): Promise<ImportData> {
       ? settingsResult.data.display_name.trim()
       : email.split("@")[0] || "SpendWise User";
 
+  const categories = (categoriesResult.data ?? []).map((row) => ({
+    id: String(row.id),
+    name: String(row.name),
+    kind: row.kind == null ? null : String(row.kind),
+  }));
+  const categoryByName = new Map(
+    categories.map((category) => [category.name.toLowerCase(), category]),
+  );
+  const categoryHints = new Map<string, CategoryHint>();
+
+  for (const row of transactionsResult.data ?? []) {
+    if (String(row.type) !== "expense") continue;
+
+    const name = String(row.name ?? "").trim().toLowerCase();
+    const category = categoryByName.get(String(row.category ?? "").toLowerCase());
+
+    if (
+      !name ||
+      !category ||
+      !categoryFitsKind(category.kind, "expense") ||
+      categoryHints.has(name)
+    ) {
+      continue;
+    }
+
+    categoryHints.set(name, {
+      name: String(row.name).trim(),
+      category: category.name,
+    });
+  }
+
   return {
     user: { id: user.id, email, name: displayName },
-    categories: (categoriesResult.data ?? []).map((row) => ({
-      id: String(row.id),
-      name: String(row.name),
-    })),
+    categories,
     wallets: (walletsResult.data ?? []).map((row) => ({
       id: String(row.id),
       name: String(row.name),
@@ -94,5 +126,6 @@ export async function getImportData(): Promise<ImportData> {
         date: String(row.date).slice(0, 10),
       }),
     ),
+    categoryHints: [...categoryHints.values()],
   };
 }

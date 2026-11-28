@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { categoryFitsKind } from "@/lib/categories";
 import { isValidDateKey } from "@/lib/dates";
 import { createClient } from "@/lib/supabase/server";
+import { isTransactionType } from "@/types";
 
 export type CaptureOption = {
   id: number;
@@ -12,9 +13,17 @@ export type CaptureOption = {
   kind: string | null;
 };
 
+export type CategoryHint = {
+  name: string;
+  category: string;
+  type: "expense" | "income";
+};
+
 export type CaptureOptions = {
   categories: CaptureOption[];
   wallets: Array<{ id: number; name: string }>;
+  /** Categories learned from the user's past entries, keyed by name. */
+  hints: CategoryHint[];
 };
 
 export type CapturedTransactionInput = {
@@ -36,9 +45,9 @@ export async function getCaptureOptions(): Promise<CaptureOptions> {
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (!user) return { categories: [], wallets: [] };
+  if (!user) return { categories: [], wallets: [], hints: [] };
 
-  const [categoryResult, walletResult] = await Promise.all([
+  const [categoryResult, walletResult, historyResult] = await Promise.all([
     supabase
       .from("categories")
       .select("id,name,kind")
@@ -50,18 +59,54 @@ export async function getCaptureOptions(): Promise<CaptureOptions> {
       .eq("user_id", user.id)
       .eq("is_active", true)
       .order("name", { ascending: true }),
+    supabase
+      .from("transactions")
+      .select("name,category,type")
+      .eq("user_id", user.id)
+      .order("date", { ascending: false })
+      .limit(1000),
   ]);
 
+  const categories = (categoryResult.data ?? []).map((row) => ({
+    id: Number(row.id),
+    name: String(row.name),
+    kind: row.kind == null ? null : String(row.kind),
+  }));
+  const categoryByName = new Map(
+    categories.map((category) => [category.name.toLowerCase(), category]),
+  );
+  const hints = new Map<string, CategoryHint>();
+
+  for (const row of historyResult.data ?? []) {
+    const type = String(row.type);
+    if (!isTransactionType(type) || type === "transfer") continue;
+
+    const name = String(row.name ?? "").trim().toLowerCase();
+    const category = categoryByName.get(String(row.category ?? "").toLowerCase());
+
+    if (
+      !name ||
+      !category ||
+      !categoryFitsKind(category.kind, type) ||
+      hints.has(`${type}|${name}`)
+    ) {
+      continue;
+    }
+
+    hints.set(`${type}|${name}`, {
+      name: String(row.name).trim(),
+      category: category.name,
+      type,
+    });
+  }
+
   return {
-    categories: (categoryResult.data ?? []).map((row) => ({
-      id: Number(row.id),
-      name: String(row.name),
-      kind: row.kind == null ? null : String(row.kind),
-    })),
+    categories,
     wallets: (walletResult.data ?? []).map((row) => ({
       id: Number(row.id),
       name: String(row.name),
     })),
+    hints: [...hints.values()],
   };
 }
 
@@ -134,17 +179,39 @@ export async function saveCapturedTransaction(
   let resolvedCategory = categoryRow;
 
   if (!resolvedCategory || !categoryFitsKind(resolvedCategory.kind, input.type)) {
-    const { data: fallbackRows, error: fallbackError } = await supabase
-      .from("categories")
-      .select("id,kind")
-      .eq("user_id", user.id);
+    const [allCategoriesResult, learnedResult] = await Promise.all([
+      supabase
+        .from("categories")
+        .select("id,name,kind")
+        .eq("user_id", user.id),
+      supabase
+        .from("transactions")
+        .select("category")
+        .eq("user_id", user.id)
+        .eq("name", name)
+        .order("date", { ascending: false })
+        .limit(5),
+    ]);
 
-    if (fallbackError) {
-      return { ok: false, error: `Could not choose a category: ${fallbackError.message}` };
+    if (allCategoriesResult.error) {
+      return {
+        ok: false,
+        error: `Could not choose a category: ${allCategoriesResult.error.message}`,
+      };
     }
 
+    const allCategories = allCategoriesResult.data ?? [];
+    const categoriesByName = new Map(
+      allCategories.map((row) => [String(row.name).toLowerCase(), row]),
+    );
+    const learned = (learnedResult.data ?? [])
+      .map((row) => categoriesByName.get(String(row.category ?? "").toLowerCase()))
+      .find((row) => row && categoryFitsKind(row.kind, input.type));
+
     resolvedCategory =
-      fallbackRows?.find((row) => categoryFitsKind(row.kind, input.type)) ?? null;
+      learned ??
+      allCategories.find((row) => categoryFitsKind(row.kind, input.type)) ??
+      null;
   }
 
   if (!resolvedCategory) {
