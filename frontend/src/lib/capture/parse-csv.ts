@@ -16,6 +16,18 @@ export type CsvParseResult =
 
 export type CategoryHint = { name: string; category: string };
 
+export type ImportFingerprintInput = {
+  name: string;
+  amount: number;
+  date: string;
+};
+
+export function makeImportFingerprint(row: ImportFingerprintInput) {
+  return [row.name, row.amount.toFixed(2), row.date]
+    .map((value) => value.trim().toLowerCase())
+    .join("|");
+}
+
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const MAX_ROWS = 1000;
 
@@ -129,12 +141,6 @@ function parseDate(value: string) {
   return null;
 }
 
-function fingerprint(row: Omit<ParsedImportRow, "fingerprint">) {
-  return [row.name, row.amount.toFixed(2), row.date]
-    .map((value) => value.trim().toLowerCase())
-    .join("|");
-}
-
 export function parseImportCsv(
   fileText: string,
   ownedCategories: string[],
@@ -208,7 +214,7 @@ export function parseImportCsv(
       description: description || `Imported from CSV row ${index + 1}`,
     };
 
-    rows.push({ ...base, fingerprint: fingerprint(base) });
+    rows.push({ ...base, fingerprint: makeImportFingerprint(base) });
   }
 
   if (!rows.length) {

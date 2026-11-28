@@ -3,19 +3,16 @@ import "server-only";
 import { redirect } from "next/navigation";
 
 import { categoryFitsKind } from "@/lib/categories";
-import type { CategoryHint } from "@/lib/capture/parse-csv";
+import {
+  makeImportFingerprint,
+  type CategoryHint,
+} from "@/lib/capture/parse-csv";
 import { createClient } from "@/lib/supabase/server";
 
 export type ImportOption = {
   id: string;
   name: string;
   kind?: string | null;
-};
-
-export type ImportFingerprint = {
-  name: string;
-  amount: number;
-  date: string;
 };
 
 export type ImportData = {
@@ -29,12 +26,6 @@ export type ImportData = {
   existingFingerprints: string[];
   categoryHints: CategoryHint[];
 };
-
-function fingerprint(row: ImportFingerprint) {
-  return [row.name, Number(row.amount).toFixed(2), row.date]
-    .map((value) => value.trim().toLowerCase())
-    .join("|");
-}
 
 export async function getImportData(): Promise<ImportData> {
   const supabase = await createClient();
@@ -120,7 +111,7 @@ export async function getImportData(): Promise<ImportData> {
       name: String(row.name),
     })),
     existingFingerprints: (transactionsResult.data ?? []).map((row) =>
-      fingerprint({
+      makeImportFingerprint({
         name: String(row.name),
         amount: Number(row.amount),
         date: String(row.date).slice(0, 10),

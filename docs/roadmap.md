@@ -12,7 +12,7 @@ Last reconciled: 2026-11-28. Phases 23–26 are complete, Phase 25's cross-user 
 | 24 — Frontend foundation | ✅ Done |
 | 25 — Auth, security & money model | ✅ Done — cross-user attack proven |
 | 26 — Core finance + dashboard | ✅ Complete — gate met |
-| 27 — Smart transaction capture | 🟨 Voice/NL, learning, CSV import, batch undo, duplicate protection and receipt upload live |
+| 27 — Smart transaction capture | 🟨 Voice/NL, learning, CSV import, batch undo, duplicate protection and AI extraction wired; needs key + bucket to verify |
 | 28 — Financial intelligence | ⬜ Not started |
 | 29 — SpendWise AI v3 | ⬜ Not started |
 | 30 — Full app experience | 🟨 Shell + PWA foundation only |
@@ -70,16 +70,16 @@ Last reconciled: 2026-11-28. Phases 23–26 are complete, Phase 25's cross-user 
 
 ## Phase 27 — Smart transaction capture 🟨
 
-- ⬜ 27.1 Receipt scanner (AI vision → review → confirm)
+- 🟨 27.1 Receipt scanner (AI vision → review → confirm) — Gemini `gemini-3.5-flash-lite` extraction wired server-side with manual review and graceful no-key/quota errors; unverified until `GEMINI_API_KEY` and Storage bucket are live
 - 🟨 27.2 Receipt storage in Supabase Storage with RLS — private `receipts` bucket migration (`0007_receipt_storage.sql`) written for the user to apply; upload + manual review UI live, unverified until the bucket exists
 - ✅ 27.3 Voice expense logging (“I spent ₹180 on lunch today”) — browser SpeechRecognition + local parser, review step before save
 - ✅ 27.4 Natural-language quick add (“Swiggy 450 yesterday”) — typed or spoken, no AI key needed
 - ✅ 27.5 Smart auto-categorization + learning from corrections — keyword heuristics plus learned categories from past merchant entries, disclosed in both voice and import review; correction learning needs no new table
-- 🟨 27.6 Bank statement import (CSV/PDF) — CSV works with header aliases, two date formats and per-row validation; PDF remains gated on a parser/AI provider
+- 🟨 27.6 Bank statement import (CSV/PDF) — CSV works with header aliases, two date formats and per-row validation; PDF extraction wired through Gemini (first 200 expenses, review + duplicate flags, temporary upload deleted after reading), unverified until key + bucket are live
 - ✅ 27.7 Import batches + undo entire import — preview, row selection, wallet choice and one-click undo by recorded IDs
 - ✅ 27.8 Duplicate protection — server checks name/amount/date and requires explicit confirmation
 
-`/import` is now a real CSV import screen with review, duplicate flags, learned-category hints and batch undo; its 17/17 browser suite cleaned up all test rows. Voice/NL capture passed a 13/13 browser suite and category learning passed 8/8. Receipt upload with manual review is wired but needs `0007_receipt_storage.sql` applied; vision extraction needs an AI provider key (Gemini free tier recommended).
+`/import` is now a real CSV/PDF import screen with review, duplicate flags, learned-category hints and batch undo; its 18/18 browser suite cleaned up all test rows. Voice/NL capture passed a 13/13 browser suite and category learning passed 8/8. Gemini client fallback checks passed 7/7 with no key. Receipt upload and AI extraction are wired but need `0007_receipt_storage.sql` applied and `GEMINI_API_KEY` set in Vercel staging (Gemini free tier recommended); the key is server-only and never leaves the server.
 
 ## Phase 28 — Financial intelligence ⬜
 

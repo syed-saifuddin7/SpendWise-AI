@@ -4,7 +4,10 @@ import { revalidatePath } from "next/cache";
 
 import { categoryFitsKind } from "@/lib/categories";
 import { isValidDateKey } from "@/lib/dates";
-import type { ParsedImportRow } from "@/lib/capture/parse-csv";
+import {
+  makeImportFingerprint,
+  type ParsedImportRow,
+} from "@/lib/capture/parse-csv";
 import { createClient } from "@/lib/supabase/server";
 
 export type ImportRowInput = ParsedImportRow & {
@@ -27,12 +30,6 @@ function revalidateImportAreas() {
   revalidatePath("/analytics");
   revalidatePath("/monthly-summary");
   revalidatePath("/reports");
-}
-
-function makeFingerprint(name: string, amount: number, date: string) {
-  return [name, amount.toFixed(2), date]
-    .map((value) => value.trim().toLowerCase())
-    .join("|");
 }
 
 export async function importTransactions(
@@ -89,11 +86,11 @@ export async function importTransactions(
   const ownedWalletIds = new Set((walletsResult.data ?? []).map((row) => Number(row.id)));
   const existing = new Set(
     (existingResult.data ?? []).map((row) =>
-      makeFingerprint(
-        String(row.name),
-        Number(row.amount),
-        String(row.date).slice(0, 10),
-      ),
+      makeImportFingerprint({
+        name: String(row.name),
+        amount: Number(row.amount),
+        date: String(row.date).slice(0, 10),
+      }),
     ),
   );
 
@@ -133,7 +130,7 @@ export async function importTransactions(
       continue;
     }
 
-    const fingerprint = makeFingerprint(name, amount, date);
+    const fingerprint = makeImportFingerprint({ name, amount, date });
     if (existing.has(fingerprint) && !allowDuplicates) {
       skipped += 1;
       continue;

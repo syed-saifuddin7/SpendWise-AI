@@ -1,6 +1,6 @@
 "use client";
 
-import { Camera, FileSpreadsheet, FileText, Loader2, Undo2 } from "lucide-react";
+import { Camera, FileSpreadsheet, FileText, Loader2, Sparkles, Undo2 } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { Section } from "@/components/spendwise/ui";
@@ -16,6 +16,7 @@ import { todayKey } from "@/lib/dates";
 import { formatMoney } from "@/lib/finance";
 import type { ImportData } from "@/lib/data/import";
 
+import { extractReceipt, extractStatement } from "./ai-actions";
 import { importTransactions, undoImport } from "./actions";
 import { deleteReceipt, uploadReceipt } from "./receipt-actions";
 
@@ -32,15 +33,6 @@ type ImportOutcome = {
 };
 
 type Receipt = { path: string; fileName: string };
-
-const GATED_METHODS = [
-  {
-    icon: FileText,
-    title: "PDF statement",
-    description: "Turn a PDF bank statement into reviewable rows.",
-    note: "Needs a PDF parser or AI provider.",
-  },
-] as const;
 
 export function ImportView({ data }: { data: ImportData }) {
   const existing = useMemo(
@@ -61,6 +53,7 @@ export function ImportView({ data }: { data: ImportData }) {
   const [captureOptions, setCaptureOptions] = useState<CaptureOptions | null>(null);
   const [receiptWalletId, setReceiptWalletId] = useState("");
   const [allowReceiptDuplicate, setAllowReceiptDuplicate] = useState(false);
+  const [extracting, setExtracting] = useState(false);
 
   const duplicates = preview
     ? preview.rows.filter((row) => existing.has(row.fingerprint)).length
@@ -246,6 +239,106 @@ export function ImportView({ data }: { data: ImportData }) {
     }
   }
 
+  async function handleStatement(file: File | undefined) {
+    if (!file) return;
+
+    setError("");
+    setOutcome(null);
+
+    if (
+      !file.name.toLowerCase().endsWith(".pdf") &&
+      file.type !== "application/pdf"
+    ) {
+      setPreview(null);
+      setSelected([]);
+      setError("Choose a .pdf bank statement.");
+      return;
+    }
+
+    setPending(true);
+    let uploadedPath: string | null = null;
+
+    try {
+      const uploaded = await uploadReceipt(file);
+      if (!uploaded.ok) {
+        setError(uploaded.error);
+        notifyError(uploaded.error);
+        return;
+      }
+      uploadedPath = uploaded.path;
+
+      const extracted = await extractStatement(uploaded.path);
+      if (!extracted.ok) {
+        setError(extracted.error);
+        notifyError(extracted.error);
+        return;
+      }
+
+      setPreview({
+        rows: extracted.rows,
+        skipped: extracted.skipped,
+        fileName: file.name,
+      });
+      setSelected(
+        extracted.rows
+          .filter((row) => !existing.has(row.fingerprint))
+          .map((row) => row.rowNumber),
+      );
+      setIncludeDuplicates(false);
+      notifySuccess(
+        `Read ${extracted.rows.length} expense row(s) from ${file.name}. Review before importing.`,
+      );
+    } catch {
+      const message = "That statement could not be read. Please try again.";
+      setError(message);
+      notifyError(message);
+    } finally {
+      // The PDF is only a temporary source; nothing is retained until import.
+      if (uploadedPath) {
+        try {
+          await deleteReceipt(uploadedPath);
+        } catch {
+          // The read is already complete; a failed cleanup is not fatal.
+        }
+      }
+      setPending(false);
+    }
+  }
+
+  async function extractWithAi() {
+    if (!receipt || pending || extracting) return;
+
+    setExtracting(true);
+    setError("");
+
+    try {
+      const result = await extractReceipt(receipt.path);
+
+      if (!result.ok) {
+        setError(result.error);
+        notifyError(result.error);
+        return;
+      }
+
+      setReceiptDraft((current) => ({
+        type: current?.type ?? "expense",
+        name: result.draft.name,
+        amount: result.draft.amount,
+        category: result.draft.category,
+        date: result.draft.date,
+        description: result.draft.note || current?.description || "",
+      }));
+      notifySuccess("AI filled in the receipt details. Check them before saving.");
+    } catch {
+      const message =
+        "AI extraction is unavailable. Fill in the details manually.";
+      setError(message);
+      notifyError(message);
+    } finally {
+      setExtracting(false);
+    }
+  }
+
   async function saveReceipt() {
     if (!receipt || !receiptDraft || pending) return;
 
@@ -343,6 +436,7 @@ export function ImportView({ data }: { data: ImportData }) {
               type="file"
               accept=".csv,text/csv"
               aria-label="CSV file"
+              disabled={pending}
               onChange={(event) => handleFile(event.target.files?.[0])}
               className="sr-only"
             />
@@ -374,6 +468,7 @@ export function ImportView({ data }: { data: ImportData }) {
               type="file"
               accept="image/jpeg,image/png,image/webp,application/pdf"
               aria-label="Receipt file"
+              disabled={pending}
               onChange={(event) => handleReceipt(event.target.files?.[0])}
               className="sr-only"
             />
@@ -383,20 +478,37 @@ export function ImportView({ data }: { data: ImportData }) {
             </p>
           </div>
 
-          {GATED_METHODS.map(({ icon: Icon, title, description, note }) => (
-            <div
-              key={title}
-              className="rounded-2xl border border-dashed p-4 opacity-75"
+          <div
+            className="rounded-2xl border p-4"
+            style={{ borderColor: "var(--line)", background: "var(--bg)" }}
+          >
+            <FileText size={26} className="sw-brand" />
+            <h3 className="mt-3 font-bold">PDF statement</h3>
+            <p className="mt-1 text-sm leading-6 sw-muted">
+              Let AI read a PDF bank statement into reviewable expense rows.
+            </p>
+            <label
+              htmlFor="import-pdf-file"
+              className="mt-4 inline-flex cursor-pointer items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold"
               style={{ borderColor: "var(--line)" }}
             >
-              <Icon size={26} style={{ color: "var(--brand)" }} />
-              <h3 className="mt-3 font-bold">{title}</h3>
-              <p className="mt-1 text-sm leading-6 sw-muted">{description}</p>
-              <p className="mt-4 rounded-lg px-3 py-2 text-xs sw-muted" style={{ background: "var(--bg)" }}>
-                {note}
-              </p>
-            </div>
-          ))}
+              Choose PDF statement
+            </label>
+            <input
+              id="import-pdf-file"
+              type="file"
+              accept=".pdf,application/pdf"
+              aria-label="PDF statement"
+              disabled={pending}
+              onChange={(event) => handleStatement(event.target.files?.[0])}
+              className="sr-only"
+            />
+            <p className="mt-3 text-xs leading-5 sw-muted">
+              PDF up to 10 MB, first 200 expenses. AI extraction needs a
+              provider key. The PDF is discarded after reading; nothing is
+              saved until you import.
+            </p>
+          </div>
         </div>
       </Section>
 
@@ -414,8 +526,9 @@ export function ImportView({ data }: { data: ImportData }) {
               color: "var(--brand)",
             }}
           >
-            Stored privately in your account. AI extraction is not configured
-            yet, so check every field before saving.
+            Stored privately in your account. AI extraction needs a provider
+            key in staging; otherwise fill in every field manually. Check the
+            result either way before saving.
           </p>
 
           <div className="grid gap-3 sm:grid-cols-2">
@@ -518,8 +631,23 @@ export function ImportView({ data }: { data: ImportData }) {
           <div className="mt-5 flex flex-wrap gap-2">
             <button
               type="button"
+              onClick={extractWithAi}
+              disabled={pending || extracting}
+              aria-label="Extract with AI"
+              className="inline-flex h-10 items-center gap-2 rounded-xl border px-4 text-sm font-semibold transition hover:bg-[var(--bg)] disabled:opacity-60"
+              style={{ borderColor: "var(--line)" }}
+            >
+              {extracting ? (
+                <Loader2 size={15} className="animate-spin" />
+              ) : (
+                <Sparkles size={15} style={{ color: "var(--brand)" }} />
+              )}
+              {extracting ? "Reading receipt…" : "Extract with AI"}
+            </button>
+            <button
+              type="button"
               onClick={saveReceipt}
-              disabled={pending}
+              disabled={pending || extracting}
               className="inline-flex h-10 items-center gap-2 rounded-xl px-5 text-sm font-semibold text-white transition hover:brightness-110 disabled:opacity-60"
               style={{ background: "var(--brand)" }}
             >
@@ -529,7 +657,7 @@ export function ImportView({ data }: { data: ImportData }) {
             <button
               type="button"
               onClick={cancelReceipt}
-              disabled={pending}
+              disabled={pending || extracting}
               className="h-10 rounded-xl border px-4 text-sm font-semibold disabled:opacity-60"
               style={{ borderColor: "var(--line)" }}
             >
