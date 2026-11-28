@@ -2,7 +2,7 @@
 
 Source of truth: the checklist supplied by Syed. Legend: ✅ done · 🟨 partial · ⬜ not started.
 
-Last reconciled: 2026-11-28. Phases 23–26 are complete, Phase 25's cross-user attack proof is green (80/80), and Phase 30.1 shipped as `e33fa14`.
+Last reconciled: 2026-11-28. Phases 23–27 are complete, Phase 25's cross-user attack proof is green (80/80), Phase 28.1 shipped as `9685c9d`, and Phase 30.1 shipped as `e33fa14`.
 
 ## TL;DR
 
@@ -13,7 +13,7 @@ Last reconciled: 2026-11-28. Phases 23–26 are complete, Phase 25's cross-user 
 | 25 — Auth, security & money model | ✅ Done — cross-user attack proven |
 | 26 — Core finance + dashboard | ✅ Complete — gate met |
 | 27 — Smart transaction capture | ✅ Complete — voice/NL, learning, receipt vision, CSV/PDF import, batch undo and duplicate protection verified |
-| 28 — Financial intelligence | ⬜ Not started |
+| 28 — Financial intelligence | 🟨 In progress — 28.1 Analytics v3 complete |
 | 29 — SpendWise AI v3 | ⬜ Not started |
 | 30 — Full app experience | 🟨 Shell + PWA foundation only |
 | 31 — Security, migration & testing | 🟨 RLS + local harness in place |
@@ -81,9 +81,9 @@ Last reconciled: 2026-11-28. Phases 23–26 are complete, Phase 25's cross-user 
 
 `/import` is a real CSV/PDF import screen with review, duplicate flags, learned-category hints and batch undo; its 18/18 browser suite cleaned up all test rows. Voice/NL capture passed 13/13, category learning 8/8, and Gemini fallback checks 7/7 with no key. On staging, receipt vision read merchant and amount, PDF import read both expense rows, and both flows saved/undid correctly; 10/12 checks passed, with the two misses caused by a harness race against async PDF cleanup and one transient connection reset. Final verification showed 0 leftover test transactions and 0 leftover storage objects. The Gemini key is server-only and never leaves the server.
 
-## Phase 28 — Financial intelligence ⬜
+## Phase 28 — Financial intelligence 🟨
 
-- ⬜ 28.1 Analytics v3 — `/analytics` is a placeholder
+- ✅ 28.1 Analytics v3 — Supabase-backed `/analytics` with month filtering, cash-flow trends, categories, merchants and budgets; staging verified 12/12 with temporary data cleaned up (`9685c9d`)
 - ⬜ 28.2 Monthly Summary v2 — `/monthly-summary` is a placeholder
 - 🟨 28.3 Health Score v2 — v1 score exists on the dashboard; not expanded to recurring/goals yet
 - ⬜ 28.4 AI spending forecast
