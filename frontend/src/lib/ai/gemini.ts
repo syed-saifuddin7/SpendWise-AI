@@ -90,6 +90,52 @@ export async function callGeminiJson(
   }
 }
 
+/** Text-only Gemini call used for aggregate narratives. Key stays server-side. */
+export async function callGeminiText(prompt: string): Promise<string> {
+  const key = apiKey();
+  if (!key) {
+    throw new Error("AI_EXTRACTION_NOT_CONFIGURED");
+  }
+
+  const model = process.env.GEMINI_MODEL?.trim() || DEFAULT_MODEL;
+  const response = await fetch(`${API_ROOT}/${model}:generateContent`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-goog-api-key": key,
+    },
+    body: JSON.stringify({
+      contents: [{ role: "user", parts: [{ text: prompt }] }],
+      generationConfig: {
+        temperature: 0.2,
+        maxOutputTokens: 400,
+      },
+    }),
+    cache: "no-store",
+    signal: AbortSignal.timeout(30000),
+  });
+
+  if (!response.ok) {
+    throw new Error(`AI_EXTRACTION_FAILED_${response.status}`);
+  }
+
+  const payload = (await response.json()) as GeminiResponse;
+  const raw = payload.candidates?.[0]?.content?.parts
+    ?.map((part) => part.text ?? "")
+    .join("")
+    .trim();
+
+  if (!raw) {
+    throw new Error("AI_EXTRACTION_EMPTY");
+  }
+
+  return raw
+    .replace(/^```(?:text|markdown)?\s*/i, "")
+    .replace(/\s*```$/, "")
+    .trim()
+    .slice(0, 600);
+}
+
 export function friendlyAiError(error: unknown) {
   const code = error instanceof Error ? error.message : "";
 
