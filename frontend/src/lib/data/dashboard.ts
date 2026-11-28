@@ -3,13 +3,13 @@ import "server-only";
 import { redirect } from "next/navigation";
 
 import {
-  calculateFinancialHealth,
+  calculateFinancialHealthV2,
   type CategoryBudgetProgress,
-  type FinancialHealth,
+  type FinancialHealthV2,
 } from "@/lib/finance";
 import { categoryEmoji } from "@/lib/categories";
 import { todayKey } from "@/lib/dates";
-import { daysUntil, frequencyLabel } from "@/lib/recurring";
+import { daysUntil, frequencyLabel, monthlyEquivalent } from "@/lib/recurring";
 import { createClient } from "@/lib/supabase/server";
 import type {
   GoalContributionRecord,
@@ -76,7 +76,7 @@ export type DashboardData = {
   dailyTotals: number[];
   categories: CategoryTotal[];
   categoryBudgets: CategoryBudgetProgress[];
-  health: FinancialHealth;
+  health: FinancialHealthV2;
   goals: DashboardGoal[];
   goalsSaved: number;
   goalsTarget: number;
@@ -309,6 +309,20 @@ export async function getDashboardData(): Promise<DashboardData> {
     .filter((bill) => bill.days >= 0)
     .reduce((total, bill) => total + bill.amount, 0);
 
+  const recurringMonthlyExpense = (
+    (recurringResult.data ?? []) as Array<{
+      amount: number | string | null;
+      frequency: string | null;
+      type: string | null;
+    }>
+  )
+    .filter((plan) => plan.type !== "income")
+    .reduce(
+      (total, plan) =>
+        total + monthlyEquivalent(Number(plan.amount) || 0, plan.frequency),
+      0,
+    );
+
   const transactions = (transactionsResult.data ?? []) as TransactionRecord[];
   const expenses = transactions.filter(
     (transaction) => transaction.type === "expense",
@@ -432,11 +446,17 @@ export async function getDashboardData(): Promise<DashboardData> {
     dailyTotals,
     categories,
     categoryBudgets,
-    health: calculateFinancialHealth(
+    health: calculateFinancialHealthV2({
       expenses,
       monthlyBudget,
-      categoryBudgets,
-    ),
+      categoryBudgetProgress: categoryBudgets,
+      recurringMonthlyExpense,
+      goals: goals.map((goal) => ({
+        name: goal.name,
+        percentage: goal.percentage,
+        status: goal.status,
+      })),
+    }),
     goals,
     goalsSaved,
     goalsTarget,

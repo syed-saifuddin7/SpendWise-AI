@@ -336,7 +336,7 @@ export function BudgetsView({ data }: { data: BudgetsData }) {
                 {data.health.available
                   ? `${data.health.categoryBudgetsTracked} categor${
                       data.health.categoryBudgetsTracked === 1 ? "y" : "ies"
-                    } tracked this month. Category budgets are worth 25 of the 100 points.`
+                    } tracked this month. Category budgets are worth 20 of the 100 points; recurring commitments and goals make up the rest.`
                   : data.health.reason}
               </p>
             </div>

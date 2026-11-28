@@ -280,12 +280,21 @@ export default async function Page() {
                 <>
                   <b className="text-lg">{data.health.rating}</b>
                   <p className="mt-1 text-sm leading-6 sw-muted">
-                    {data.health.categoryBudgetsTracked > 0
-                      ? `Based on your overall budget, ${data.health.categoryBudgetsTracked} category budget${
-                          data.health.categoryBudgetsTracked === 1 ? "" : "s"
-                        }, and how evenly your spending is spread.`
-                      : "Based on your monthly budget usage and how evenly your spending is spread across the month."}
+                    Health v2 weighs your budget, category budgets, recurring
+                    commitments ({formatMoney(
+                      data.health.recurringMonthlyExpense,
+                      data.currency,
+                    )}
+                    /month) and {data.health.goalsTracked} active goal
+                    {data.health.goalsTracked === 1 ? "" : "s"}.
                   </p>
+                  {(data.health.attentionFactors[0] ||
+                    data.health.positiveFactors[0]) && (
+                    <p className="mt-2 text-xs sw-muted">
+                      {data.health.attentionFactors[0] ??
+                        data.health.positiveFactors[0]}
+                    </p>
+                  )}
                 </>
               ) : (
                 <p className="text-sm leading-6 sw-muted">
