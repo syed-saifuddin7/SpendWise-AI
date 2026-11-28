@@ -128,6 +128,37 @@ export function nextOccurrence(
   return makeDateKey(nextYear, nextMonth, nextDay);
 }
 
+/** Expand a plan's start date into every occurrence inside a date window. */
+export function occurrencesInRange(
+  plan: {
+    startDate: string;
+    frequency: string | null | undefined;
+    isActive?: boolean;
+  },
+  rangeStart: string,
+  rangeEndExclusive: string,
+  limit = 500,
+): string[] {
+  if (plan.isActive === false) return [];
+
+  let current = String(plan.startDate ?? "").slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(current)) return [];
+
+  const dates: string[] = [];
+  let guard = 0;
+
+  while (current < rangeEndExclusive && guard < limit) {
+    if (current >= rangeStart) dates.push(current);
+
+    const next = nextOccurrence(current, plan.frequency);
+    if (next <= current) break;
+    current = next;
+    guard += 1;
+  }
+
+  return dates;
+}
+
 export function daysUntil(dateKey: string, from = todayKey()) {
   const target = parseDateKey(dateKey);
   const start = parseDateKey(from);
