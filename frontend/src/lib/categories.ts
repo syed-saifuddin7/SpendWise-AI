@@ -117,6 +117,76 @@ export function categoryFitsKind(
   return kind === "both" || kind === target;
 }
 
+// ---------- shared category choices ----------
+
+const CATEGORY_HINTS: Array<[RegExp, string]> = [
+  [/\b(salary|paycheck|pay cheque|credited)\b/i, "Salary"],
+  [/\b(freelance|client payment|invoice)\b/i, "Freelance"],
+  [/\b(interest|dividend)\b/i, "Interest"],
+  [/\b(gift|present)\b/i, "Gift"],
+  [/\b(lunch|dinner|breakfast|brunch|swiggy|zomato|coffee|tea|pizza|restaurant|food|snack|cafe|café|hotel)\b/i, "Food"],
+  [/\b(grocery|groceries|supermarket|vegetables|milk|fruits)\b/i, "Groceries"],
+  [/\b(uber|ola|taxi|cab|metro|bus|train|flight|travel)\b/i, "Travel"],
+  [/\b(petrol|fuel|gas station)\b/i, "Transport"],
+  [/\b(amazon|flipkart|shopping|clothes|shoes|electronics)\b/i, "Shopping"],
+  [/\b(movie|netflix|spotify|game|concert|entertainment)\b/i, "Entertainment"],
+  [/\b(rent|landlord)\b/i, "Rent"],
+  [/\b(electricity|water|internet|wifi|broadband|phone|bill)\b/i, "Bills"],
+  [/\b(medicine|pharmacy|doctor|hospital|clinic|health)\b/i, "Health"],
+  [/\b(book|books|course|tuition|class|education)\b/i, "Education"],
+];
+
+/** Keyword hints shared by typed capture, receipt scans and statement import. */
+export function guessCategoryFromText(text: string): string {
+  for (const [pattern, category] of CATEGORY_HINTS) {
+    if (pattern.test(text)) return category;
+  }
+  return "Other";
+}
+
+/** Built-in names offered everywhere, even when they have no database row. */
+export const CAPTURE_CATEGORY_NAMES = [
+  ...DEFAULT_CATEGORY_NAMES,
+  ...INCOME_CATEGORY_NAMES,
+].filter((name, index, names) => names.indexOf(name) === index);
+
+export type CategoryOption = {
+  id: number;
+  name: string;
+  kind: string | null;
+};
+
+/** Negative ids keep React keys stable for built-ins without database rows. */
+export function builtInCategoryId(name: string): number {
+  const index = CAPTURE_CATEGORY_NAMES.indexOf(name);
+  return index >= 0 ? -(index + 1) : -1;
+}
+
+export function isBuiltInCategoryName(name: string): boolean {
+  const value = name.trim().toLowerCase();
+  return CAPTURE_CATEGORY_NAMES.some((item) => item.toLowerCase() === value);
+}
+
+export function captureCategoryOptions(
+  rows: Array<{ id: number | string; name: string; kind?: string | null }>,
+): CategoryOption[] {
+  const custom = rows.map((row) => ({
+    id: Number(row.id),
+    name: String(row.name),
+    kind: row.kind == null ? null : String(row.kind),
+  }));
+  const seen = new Set(custom.map((category) => category.name.toLowerCase()));
+  const builtIns = CAPTURE_CATEGORY_NAMES.filter(
+    (name) => !seen.has(name.toLowerCase()),
+  ).map((name) => ({
+    id: builtInCategoryId(name),
+    name,
+    kind: defaultCategoryKind(name),
+  }));
+
+  return [...custom, ...builtIns];
+}
+
 // ---------- colours ----------
 // A fixed palette keeps the app coherent (and keeps contrast predictable across
 // light and dark themes) while still feeling personal.

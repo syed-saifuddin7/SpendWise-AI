@@ -2,7 +2,12 @@
 
 import { revalidatePath } from "next/cache";
 
-import { categoryFitsKind } from "@/lib/categories";
+import {
+  captureCategoryOptions,
+  categoryFitsKind,
+  defaultCategoryKind,
+  isBuiltInCategoryName,
+} from "@/lib/categories";
 import { isValidDateKey } from "@/lib/dates";
 import { createClient } from "@/lib/supabase/server";
 import { isTransactionType } from "@/types";
@@ -67,11 +72,7 @@ export async function getCaptureOptions(): Promise<CaptureOptions> {
       .limit(1000),
   ]);
 
-  const categories = (categoryResult.data ?? []).map((row) => ({
-    id: Number(row.id),
-    name: String(row.name),
-    kind: row.kind == null ? null : String(row.kind),
-  }));
+  const categories = captureCategoryOptions(categoryResult.data ?? []);
   const categoryByName = new Map(
     categories.map((category) => [category.name.toLowerCase(), category]),
   );
@@ -176,9 +177,19 @@ export async function saveCapturedTransaction(
     return { ok: false, error: `Could not check that category: ${categoryError.message}` };
   }
 
-  let resolvedCategory = categoryRow;
+  let resolvedName = category;
+  let categoryId: number | null = null;
 
-  if (!resolvedCategory || !categoryFitsKind(resolvedCategory.kind, input.type)) {
+  if (categoryRow && categoryFitsKind(categoryRow.kind, input.type)) {
+    categoryId = Number(categoryRow.id);
+  } else if (
+    isBuiltInCategoryName(category) &&
+    categoryFitsKind(defaultCategoryKind(category), input.type)
+  ) {
+    // Built-in categories are virtual; the main transaction form saves them
+    // with a null category_id, so quick capture must not remap them either.
+    categoryId = null;
+  } else {
     const [allCategoriesResult, learnedResult] = await Promise.all([
       supabase
         .from("categories")
@@ -200,22 +211,24 @@ export async function saveCapturedTransaction(
       };
     }
 
-    const allCategories = allCategoriesResult.data ?? [];
+    const allCategories = captureCategoryOptions(allCategoriesResult.data ?? []);
     const categoriesByName = new Map(
-      allCategories.map((row) => [String(row.name).toLowerCase(), row]),
+      allCategories.map((row) => [row.name.toLowerCase(), row]),
     );
     const learned = (learnedResult.data ?? [])
       .map((row) => categoriesByName.get(String(row.category ?? "").toLowerCase()))
       .find((row) => row && categoryFitsKind(row.kind, input.type));
-
-    resolvedCategory =
+    const fallback =
       learned ??
       allCategories.find((row) => categoryFitsKind(row.kind, input.type)) ??
       null;
-  }
 
-  if (!resolvedCategory) {
-    return { ok: false, error: "Add a category for this transaction type first." };
+    if (!fallback) {
+      return { ok: false, error: "Add a category for this transaction type first." };
+    }
+
+    resolvedName = fallback.name;
+    categoryId = fallback.id < 0 ? null : fallback.id;
   }
 
   let walletId: number | null = null;
@@ -263,8 +276,8 @@ export async function saveCapturedTransaction(
     type: input.type,
     name,
     amount,
-    category,
-    category_id: Number(resolvedCategory.id),
+    category: resolvedName,
+    category_id: categoryId,
     description,
     date,
     wallet_id: walletId,

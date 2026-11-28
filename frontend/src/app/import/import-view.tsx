@@ -12,6 +12,7 @@ import {
 } from "@/features/quick-add/actions";
 import { parseImportCsv, type ParsedImportRow } from "@/lib/capture/parse-csv";
 import type { CapturedDraft } from "@/lib/capture/parse-natural";
+import { categoryFitsKind, guessCategoryFromText } from "@/lib/categories";
 import { todayKey } from "@/lib/dates";
 import { formatMoney } from "@/lib/finance";
 import type { ImportData } from "@/lib/data/import";
@@ -214,10 +215,20 @@ export function ImportView({ data }: { data: ImportData }) {
       }
 
       const options = await getCaptureOptions();
+      const suggested = guessCategoryFromText(file.name);
       const category =
         options.categories.find(
-          (option) => option.kind === "expense" || option.kind === "both",
-        )?.name ?? "Other";
+          (option) =>
+            option.name === suggested && categoryFitsKind(option.kind, "expense"),
+        )?.name ??
+        options.categories.find(
+          (option) =>
+            option.name === "Other" && categoryFitsKind(option.kind, "expense"),
+        )?.name ??
+        options.categories.find((option) =>
+          categoryFitsKind(option.kind, "expense"),
+        )?.name ??
+        "Other";
 
       setCaptureOptions(options);
       setReceipt({ path: uploaded.path, fileName: file.name });

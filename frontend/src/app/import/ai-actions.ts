@@ -5,7 +5,11 @@ import {
   makeImportFingerprint,
   type ParsedImportRow,
 } from "@/lib/capture/parse-csv";
-import { categoryFitsKind } from "@/lib/categories";
+import {
+  captureCategoryOptions,
+  categoryFitsKind,
+  guessCategoryFromText,
+} from "@/lib/categories";
 import { isValidDateKey, todayKey } from "@/lib/dates";
 import { createClient } from "@/lib/supabase/server";
 
@@ -98,21 +102,25 @@ export async function extractReceipt(
     readOwnFile(supabase, user.id, path),
     supabase
       .from("categories")
-      .select("name,kind")
+      .select("id,name,kind")
       .eq("user_id", user.id),
   ]);
 
   if (!file.ok) return { ok: false, error: file.error };
 
-  const categories = (categoryResult.data ?? []).filter((row) =>
-    categoryFitsKind(row.kind, "expense"),
+  const categories = captureCategoryOptions(categoryResult.data ?? []).filter(
+    (row) => categoryFitsKind(row.kind, "expense"),
   );
-  const categoryNames = categories.map((row) => String(row.name));
+  const categoryByName = new Map(
+    categories.map((row) => [row.name.toLowerCase(), row]),
+  );
+  const categoryNames = categories.map((row) => row.name);
   const prompt = [
     "Extract the purchase details from this receipt.",
     "Return JSON only, with exactly these string/number keys:",
     '{"name":"store or merchant","amount":number,"date":"YYYY-MM-DD","category":"one of the allowed categories or null","note":"short description or empty"}',
     `Allowed categories: ${categoryNames.join(", ") || "none"}.`,
+    "Choose Food for restaurants, cafes, bakeries and food delivery; Groceries for supermarkets; Rent for rent; and the closest match otherwise.",
     "If a field is unreadable, use null for amount/date/category and an empty string for text.",
     "Do not invent a merchant or amount.",
   ].join("\n");
@@ -140,21 +148,26 @@ export async function extractReceipt(
   const rawDate = readText(result.date, 10);
   const date = isValidDateKey(rawDate) ? rawDate : todayKey();
 
-  const requestedCategory = readText(result.category, 60).toLowerCase();
+  const merchant = readText(result.name, 120) || "Receipt";
+  const note = readText(result.note, 200);
+  const requestedRow = categoryByName.get(
+    readText(result.category, 60).toLowerCase(),
+  );
+  const hintedRow = categoryByName.get(
+    guessCategoryFromText(`${merchant} ${note}`).toLowerCase(),
+  );
   const category =
-    categories.find(
-      (row) => String(row.name).toLowerCase() === requestedCategory,
-    )?.name ?? categoryNames[0] ?? "Other";
+    (requestedRow && requestedRow.name !== "Other"
+      ? requestedRow.name
+      : undefined) ??
+    hintedRow?.name ??
+    categoryByName.get("other")?.name ??
+    categoryNames[0] ??
+    "Other";
 
   return {
     ok: true,
-    draft: {
-      name: readText(result.name, 120) || "Receipt",
-      amount,
-      category,
-      date,
-      note: readText(result.note, 200),
-    },
+    draft: { name: merchant, amount, category, date, note },
   };
 }
 
@@ -181,7 +194,7 @@ export async function extractStatement(
   const [categoryResult, historyResult] = await Promise.all([
     supabase
       .from("categories")
-      .select("name,kind")
+      .select("id,name,kind")
       .eq("user_id", user.id),
     supabase
       .from("transactions")
@@ -192,13 +205,13 @@ export async function extractStatement(
       .limit(1000),
   ]);
 
-  const categories = (categoryResult.data ?? []).filter((row) =>
-    categoryFitsKind(row.kind, "expense"),
+  const categories = captureCategoryOptions(categoryResult.data ?? []).filter(
+    (row) => categoryFitsKind(row.kind, "expense"),
   );
   const categoryByName = new Map(
-    categories.map((row) => [String(row.name).toLowerCase(), row]),
+    categories.map((row) => [row.name.toLowerCase(), row]),
   );
-  const categoryNames = categories.map((row) => String(row.name));
+  const categoryNames = categories.map((row) => row.name);
   const learnedCategories = new Map<string, string>();
 
   for (const row of historyResult.data ?? []) {
@@ -257,8 +270,14 @@ export async function extractStatement(
     const learned = learnedName
       ? categoryByName.get(learnedName.toLowerCase())
       : undefined;
+    const hinted = categoryByName.get(guessCategoryFromText(name).toLowerCase());
     const category =
-      requested?.name ?? learned?.name ?? categoryNames[0] ?? "Other";
+      requested?.name ??
+      learned?.name ??
+      hinted?.name ??
+      categoryByName.get("other")?.name ??
+      categoryNames[0] ??
+      "Other";
     const description = readText(item.description, 200);
     const base = { name, amount, category, date, description };
 

@@ -1,3 +1,4 @@
+import { guessCategoryFromText } from "@/lib/categories";
 import { todayKey } from "@/lib/dates";
 
 export type CapturedDraft = {
@@ -12,23 +13,6 @@ export type CapturedDraft = {
 type ParseResult =
   | { ok: true; draft: CapturedDraft }
   | { ok: false; error: string };
-
-const CATEGORY_HINTS: Array<[RegExp, string]> = [
-  [/\b(salary|paycheck|pay cheque|credited)\b/i, "Salary"],
-  [/\b(freelance|client payment|invoice)\b/i, "Freelance"],
-  [/\b(interest|dividend)\b/i, "Interest"],
-  [/\b(gift|present)\b/i, "Gift"],
-  [/\b(lunch|dinner|breakfast|brunch|swiggy|zomato|coffee|tea|pizza|restaurant|food|snack)\b/i, "Food"],
-  [/\b(grocery|groceries|supermarket|vegetables|milk|fruits)\b/i, "Groceries"],
-  [/\b(uber|ola|taxi|cab|metro|bus|train|flight|travel)\b/i, "Travel"],
-  [/\b(petrol|fuel|gas station)\b/i, "Transport"],
-  [/\b(amazon|flipkart|shopping|clothes|shoes|electronics)\b/i, "Shopping"],
-  [/\b(movie|netflix|spotify|game|concert|entertainment)\b/i, "Entertainment"],
-  [/\b(rent|landlord)\b/i, "Rent"],
-  [/\b(electricity|water|internet|wifi|broadband|phone|bill)\b/i, "Bills"],
-  [/\b(medicine|pharmacy|doctor|hospital|clinic|health)\b/i, "Health"],
-  [/\b(book|books|course|tuition|class|education)\b/i, "Education"],
-];
 
 const INCOME_WORDS =
   /\b(salary|paycheck|pay cheque|credited|received|refund|cashback|earned|income|freelance|sold|got paid)\b/i;
@@ -92,13 +76,6 @@ function extractAmount(text: string) {
   return candidates.length ? Number(candidates[0].replace(/,/g, "")) : Number.NaN;
 }
 
-function guessCategory(text: string, type: "expense" | "income") {
-  for (const [pattern, category] of CATEGORY_HINTS) {
-    if (pattern.test(text)) return category;
-  }
-  return type === "income" ? "Other" : "Other";
-}
-
 function extractName(text: string, type: "expense" | "income", category: string) {
   let cleaned = text
     .replace(/(?:₹|rs\.?|inr|\$|usd)\s*[\d,]+(?:\.\d{1,2})?/gi, " ")
@@ -142,7 +119,7 @@ export function parseNaturalTransaction(input: string): ParseResult {
   }
 
   const type: "expense" | "income" = INCOME_WORDS.test(text) ? "income" : "expense";
-  const category = guessCategory(text, type);
+  const category = guessCategoryFromText(text);
   const name = extractName(text, type, category);
 
   return {
