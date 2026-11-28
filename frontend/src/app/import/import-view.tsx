@@ -18,7 +18,8 @@ import type { ImportData } from "@/lib/data/import";
 
 import { extractReceipt, extractStatement } from "./ai-actions";
 import { importTransactions, undoImport } from "./actions";
-import { deleteReceipt, uploadReceipt } from "./receipt-actions";
+import { deleteReceipt } from "./receipt-actions";
+import { uploadReceiptFile } from "./receipt-upload";
 
 type Preview = {
   rows: ParsedImportRow[];
@@ -205,7 +206,7 @@ export function ImportView({ data }: { data: ImportData }) {
     setPending(true);
 
     try {
-      const uploaded = await uploadReceipt(file);
+      const uploaded = await uploadReceiptFile(file);
       if (!uploaded.ok) {
         setError(uploaded.error);
         notifyError(uploaded.error);
@@ -259,7 +260,7 @@ export function ImportView({ data }: { data: ImportData }) {
     let uploadedPath: string | null = null;
 
     try {
-      const uploaded = await uploadReceipt(file);
+      const uploaded = await uploadReceiptFile(file);
       if (!uploaded.ok) {
         setError(uploaded.error);
         notifyError(uploaded.error);

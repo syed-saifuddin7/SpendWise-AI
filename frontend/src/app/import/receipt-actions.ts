@@ -4,8 +4,8 @@ import { revalidatePath } from "next/cache";
 
 import { createClient } from "@/lib/supabase/server";
 
-export type ReceiptUploadResult =
-  | { ok: true; path: string }
+export type ReceiptUploadTicket =
+  | { ok: true; path: string; token: string; signedUrl: string }
   | { ok: false; error: string };
 
 export type ReceiptDeleteResult =
@@ -21,7 +21,16 @@ const ALLOWED_TYPES: Record<string, string> = {
 
 const MAX_BYTES = 10 * 1024 * 1024;
 
-export async function uploadReceipt(file: File): Promise<ReceiptUploadResult> {
+/**
+ * Creates a short-lived signed upload URL. The file itself goes straight from
+ * the browser to Supabase Storage, so phone photos are not limited by the
+ * Server Action request body size (1 MB by default).
+ */
+export async function createReceiptUpload(input: {
+  fileName: string;
+  fileType: string;
+  fileSize: number;
+}): Promise<ReceiptUploadTicket> {
   const supabase = await createClient();
   const {
     data: { user },
@@ -32,34 +41,30 @@ export async function uploadReceipt(file: File): Promise<ReceiptUploadResult> {
     return { ok: false, error: "Your session expired. Please sign in again." };
   }
 
-  const extension = ALLOWED_TYPES[file.type];
+  const extension = ALLOWED_TYPES[String(input.fileType ?? "")];
   if (!extension) {
     return { ok: false, error: "Use a JPG, PNG, WEBP or PDF receipt." };
   }
 
-  if (file.size === 0 || file.size > MAX_BYTES) {
+  const size = Number(input.fileSize);
+  if (!Number.isFinite(size) || size <= 0 || size > MAX_BYTES) {
     return { ok: false, error: "Receipts must be between 1 byte and 10 MB." };
   }
 
   // The Storage RLS migration requires the first folder to be the owner's UID.
   const path = `${user.id}/${crypto.randomUUID()}.${extension}`;
-  const { error: uploadError } = await supabase.storage
+  const { data, error } = await supabase.storage
     .from("receipts")
-    .upload(path, await file.arrayBuffer(), {
-      contentType: file.type,
-      upsert: false,
-    });
+    .createSignedUploadUrl(path);
 
-  if (uploadError) {
+  if (error || !data) {
     return {
       ok: false,
-      error: `Receipt upload failed: ${uploadError.message}. Has 0007_receipt_storage.sql been run?`,
+      error: `Receipt upload could not be started: ${error?.message ?? "unknown error"}. Has 0007_receipt_storage.sql been run?`,
     };
   }
 
-  revalidatePath("/import");
-
-  return { ok: true, path };
+  return { ok: true, path, token: data.token, signedUrl: data.signedUrl };
 }
 
 export async function deleteReceipt(path: string): Promise<ReceiptDeleteResult> {
