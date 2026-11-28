@@ -21,11 +21,11 @@ set public = false,
     file_size_limit = excluded.file_size_limit,
     allowed_mime_types = excluded.allowed_mime_types;
 
+-- RLS is already enabled on storage.objects by Supabase. Do not ALTER that
+-- managed table (SQLSTATE 42501); only the policies below are needed.
 drop policy if exists "receipts_select_own" on storage.objects;
 drop policy if exists "receipts_insert_own" on storage.objects;
 drop policy if exists "receipts_delete_own" on storage.objects;
-
-alter table storage.objects enable row level security;
 
 create policy "receipts_select_own" on storage.objects
   for select to authenticated
