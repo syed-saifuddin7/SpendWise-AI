@@ -94,12 +94,13 @@ function goalName(text: string) {
     )
     .replace(/\b(?:savings?\s+)?goal\b/gi, " ")
     .replace(/\b(?:of|for|towards|toward|to\s+save|save|saving)\b/gi, " ")
+    .replace(/\bby\s+\d{4}-\d{2}-\d{2}\b/gi, " ")
     .replace(
       /(?:₹|rs\.?|inr|\$|usd|€|eur|£|gbp|aed|sgd)\s*[\d,]+(?:\.\d{1,2})?/gi,
       " ",
     )
     .replace(/\b\d{1,3}(?:,\d{3})+|\b\d+(?:\.\d{1,2})?\b/g, " ")
-    .replace(/\bby\s+\d{4}-\d{2}-\d{2}\b/gi, " ")
+    .replace(/\b(?:by|on)\b/gi, " ")
     .replace(/[^\p{L}\p{N}\s&.'-]/gu, " ")
     .replace(/\s+/g, " ")
     .trim()

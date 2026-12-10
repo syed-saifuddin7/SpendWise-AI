@@ -74,6 +74,31 @@ export async function listActivity(
   return ((data ?? []) as ActivityRow[]).map(mapActivity);
 }
 
+/** Removes one activity entry owned by the user (used by the activity list). */
+export async function deleteActivity(
+  userId: string,
+  id: number,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!Number.isInteger(id) || id <= 0) {
+    return { ok: false, error: "That activity could not be found." };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("ai_activity")
+    .delete()
+    .eq("id", id)
+    .eq("user_id", userId);
+
+  if (error) {
+    return { ok: false, error: `Could not remove that activity: ${error.message}` };
+  }
+
+  revalidatePath("/ai");
+
+  return { ok: true };
+}
+
 export async function recordActivity(
   userId: string,
   input: {
