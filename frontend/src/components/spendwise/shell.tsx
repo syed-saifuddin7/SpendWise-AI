@@ -22,6 +22,8 @@ import { NAV_ITEMS, QuickAddMenu } from "@/features";
 import { useEscapeKey } from "@/hooks";
 import type { SpendingAlert } from "@/lib/alerts";
 
+import { OfflineStatus } from "./offline-status";
+
 type ShellUser = {
   name: string;
   email: string;
@@ -255,6 +257,8 @@ export function Shell({
           </span>
         </button>
       </header>
+
+      <OfflineStatus />
 
       <main className="relative z-10 mx-auto max-w-[1500px] p-4 pb-24 md:p-7">
         <div className="mb-6 flex flex-wrap items-start justify-between gap-3">

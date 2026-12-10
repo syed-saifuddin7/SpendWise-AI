@@ -7,6 +7,7 @@ import { notifySuccess } from "@/services";
 import { useModalDialog } from "@/hooks/use-modal-dialog";
 import { categoryFitsKind } from "@/lib/categories";
 import { parseNaturalTransaction, type CapturedDraft } from "@/lib/capture/parse-natural";
+import { enqueueTransaction } from "@/lib/offline/queue";
 
 import {
   getCaptureOptions,
@@ -200,11 +201,38 @@ export function VoiceCaptureDialog({
     }
   }
 
+  function queueDraft(draft: CapturedDraft) {
+    return enqueueTransaction({
+      type: draft.type,
+      name: draft.name,
+      amount: draft.amount,
+      category: draft.category,
+      date: draft.date,
+      description: draft.description,
+      walletId: null,
+    });
+  }
+
   async function confirm() {
     if (!draft) return;
 
     setPending(true);
     setError("");
+
+    // Known-offline: skip the network entirely and keep the reviewed entry on
+    // this device until the queue can replay it.
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      try {
+        await queueDraft(draft);
+        notifySuccess("Saved offline. It will sync when you're back online.");
+        onClose();
+      } catch {
+        setError("Could not save this on your device. Try again when you're online.");
+      } finally {
+        setPending(false);
+      }
+      return;
+    }
 
     try {
       const result = await saveCapturedTransaction({
@@ -221,7 +249,17 @@ export function VoiceCaptureDialog({
       notifySuccess(`${draft.type === "income" ? "Income" : "Expense"} added.`);
       onClose();
     } catch {
-      setError("Could not save that transaction. Please try again.");
+      // The connection dropped between the check and the save. Keep the entry
+      // instead of losing it, and let the sync loop finish the job.
+      try {
+        await queueDraft(draft);
+        notifySuccess(
+          "Network dropped. Saved offline and will sync automatically.",
+        );
+        onClose();
+      } catch {
+        setError("Could not save that transaction. Please try again.");
+      }
     } finally {
       setPending(false);
     }

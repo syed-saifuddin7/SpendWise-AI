@@ -16,6 +16,7 @@ export type TransactionRecord = {
   transfer_wallet_id: number | null;
   recurring_expense_id?: number | null;
   legacy_expense_id?: number | null;
+  client_id?: string | null;
   created_at?: string;
   updated_at?: string;
 };
