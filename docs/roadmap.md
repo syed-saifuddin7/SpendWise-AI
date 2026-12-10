@@ -2,7 +2,7 @@
 
 Source of truth: the checklist supplied by Syed. Legend: ✅ done · 🟨 partial · ⬜ not started.
 
-Last reconciled: 2026-11-28. Phases 23–28 are complete, Phase 25's cross-user attack proof is green (80/80), Phase 28 shipped across `9685c9d`, `815eb8a`, `4c875e9`, `ad820e5`, `cdf0497`, `042cfce`, `e662c85` and `03fb264` with all eight staging suites green and zero test rows left, and Phase 30.1 shipped as `e33fa14`.
+Last reconciled: 2026-12-10. Phases 23–28 are complete, Phase 25's cross-user attack proof is green (80/80), Phase 28 shipped across `9685c9d`, `815eb8a`, `4c875e9`, `ad820e5`, `cdf0497`, `042cfce`, `e662c85` and `03fb264` with all eight staging suites green and zero test rows left, Phase 30.1 shipped as `e33fa14`, and Phase 29's read-only AI slice (29.1, 29.2, 29.6) shipped as `c4a9e40` with 15/15 staging checks green.
 
 ## TL;DR
 
@@ -14,7 +14,7 @@ Last reconciled: 2026-11-28. Phases 23–28 are complete, Phase 25's cross-user 
 | 26 — Core finance + dashboard | ✅ Complete — gate met |
 | 27 — Smart transaction capture | ✅ Complete — voice/NL, learning, receipt vision, CSV/PDF import, batch undo and duplicate protection verified |
 | 28 — Financial intelligence | ✅ Complete — 28.1–28.8 verified on staging |
-| 29 — SpendWise AI v3 | ⬜ Not started |
+| 29 — SpendWise AI v3 | 🟨 Partial — read-only Q&A + insights (29.1, 29.2, 29.6) |
 | 30 — Full app experience | 🟨 Shell + PWA foundation only |
 | 31 — Security, migration & testing | 🟨 RLS + local harness in place |
 | 32 — Release | ⬜ Not started |
@@ -94,18 +94,18 @@ Last reconciled: 2026-11-28. Phases 23–28 are complete, Phase 25's cross-user 
 
 All Phase 28 suites passed 66/66 staging browser checks. A final global `SW28%` sweep found 0 test transactions, 0 test recurring plans, 0 test goals and 0 test contributions; the five shipped routes and `/api/alerts` all returned 200 after cleanup.
 
-## Phase 29 — SpendWise AI v3 ⬜
+## Phase 29 — SpendWise AI v3 🟨
 
-- ⬜ 29.1 Structured AI architecture
-- ⬜ 29.2 Better financial Q&A
+- ✅ 29.1 Structured AI architecture — typed AI context snapshot (`lib/ai/types.ts`), a server-side grounded context builder (`lib/ai/context.ts`) and an authenticated `/api/ai/chat` route; Gemini is server-only and every answer has a deterministic fallback (`c4a9e40`)
+- ✅ 29.2 Better financial Q&A — `/ai` now answers natural-language questions about spending, categories, budgets, bills, goals, wallets and forecast using real numbers, with highlights, follow-ups, sources, confidence and read-only navigation links; staging verified 15/15, Gemini wording active with deterministic fallback
 - ⬜ 29.3 AI actions v3
 - ⬜ 29.4 Confirmation layer (AI proposes → validate → preview → confirm)
 - ⬜ 29.5 Financial memory (visible/editable/deletable)
-- ⬜ 29.6 Proactive dashboard insights
+- ✅ 29.6 Proactive dashboard insights — deterministic insights card on `/dashboard` and a matching panel on `/ai` covering budget pace, top category, upcoming bills and negative cash flow; no model call and no writes
 - ⬜ 29.7 Activity log
 - ⬜ 29.8 Undo system
 
-`/ai` is a 2-line placeholder. Needs the same AI key as Phase 27.
+The read-only slice is live. `/ai` is a real assistant page and the dashboard shows AI insights. Actions, confirmation, memory, activity log and undo (29.3–29.5, 29.7–29.8) remain open and likely need new tables/confirmation design. `/ai` uses the same server-only Gemini key as Phase 27.
 
 ## Phase 30 — Full app experience 🟨
 
