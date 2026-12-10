@@ -11,7 +11,13 @@ import { calculateForecast, type ForecastCalculation } from "@/lib/forecast";
 import { monthlyEquivalent } from "@/lib/recurring";
 import { createClient } from "@/lib/supabase/server";
 
-import type { AiContextSnapshot } from "./types";
+import { listActivity } from "./activity";
+import { listMemory } from "./memory";
+import type {
+  AiActivityEntry,
+  AiContextSnapshot,
+  AiMemoryEntry,
+} from "./types";
 
 export type AiPageData = {
   user: { id: string; email: string; name: string };
@@ -19,6 +25,8 @@ export type AiPageData = {
   aiAvailable: boolean;
   aiSummary: string | null;
   forecast: ForecastCalculation | null;
+  memoryEntries: AiMemoryEntry[];
+  activity: AiActivityEntry[];
 };
 
 function round(value: number) {
@@ -116,6 +124,7 @@ function buildContext(
   dashboard: DashboardData,
   alertsData: AlertsData,
   calculation: ForecastCalculation | null,
+  memory: string[],
 ): AiContextSnapshot {
   return {
     monthKey: dashboard.monthKey,
@@ -158,6 +167,7 @@ function buildContext(
     activeRecurringCount: dashboard.upcomingBillCount,
     recurringMonthlyExpense: round(dashboard.health.recurringMonthlyExpense),
     alertTitles: alertsData.alerts.slice(0, 5).map((alert) => alert.title),
+    memory,
     forecast: forecastSnapshot(calculation),
   };
 }
@@ -184,36 +194,52 @@ export async function getAiContext(): Promise<{
   const user = await requireUser();
 
   // Reuse existing data loaders so the AI sees the same numbers as the app.
-  const [dashboard, alertsData, calculation] = await Promise.all([
+  const [dashboard, alertsData, calculation, memory] = await Promise.all([
     getDashboardData(),
     getAlertsData(),
     loadDeterministicForecast(user.id),
+    listMemory(user.id),
   ]);
 
   return {
     user: dashboard.user,
-    context: buildContext(dashboard, alertsData, calculation),
+    context: buildContext(
+      dashboard,
+      alertsData,
+      calculation,
+      memory.map((entry) => entry.content),
+    ),
     aiAvailable: isGeminiConfigured(),
   };
 }
 
 /** Full page data, including the forecast used for the summary panels. */
 export async function getAiPageData(): Promise<AiPageData> {
-  await requireUser();
+  const user = await requireUser();
 
-  const [dashboard, alertsData, forecastData] = await Promise.all([
-    getDashboardData(),
-    getAlertsData(),
-    getForecastData().catch(() => null),
-  ]);
+  const [dashboard, alertsData, forecastData, memoryEntries, activity] =
+    await Promise.all([
+      getDashboardData(),
+      getAlertsData(),
+      getForecastData().catch(() => null),
+      listMemory(user.id),
+      listActivity(user.id),
+    ]);
 
   const calculation = forecastData?.calculation ?? null;
 
   return {
     user: dashboard.user,
-    context: buildContext(dashboard, alertsData, calculation),
+    context: buildContext(
+      dashboard,
+      alertsData,
+      calculation,
+      memoryEntries.map((entry) => entry.content),
+    ),
     aiAvailable: forecastData?.aiAvailable ?? isGeminiConfigured(),
     aiSummary: forecastData?.aiSummary ?? null,
     forecast: calculation,
+    memoryEntries,
+    activity,
   };
 }

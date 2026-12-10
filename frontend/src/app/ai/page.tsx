@@ -17,6 +17,8 @@ export default async function Page() {
         forecast={data.forecast}
         aiSummary={data.aiSummary}
         aiAvailable={data.aiAvailable}
+        memoryEntries={data.memoryEntries}
+        activity={data.activity}
       />
     </Shell>
   );

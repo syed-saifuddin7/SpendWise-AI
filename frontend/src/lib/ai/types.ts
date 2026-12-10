@@ -8,7 +8,8 @@ export type AiSource =
   | "goals"
   | "wallets"
   | "forecast"
-  | "alerts";
+  | "alerts"
+  | "memory";
 
 export type AiHighlight = {
   label: string;
@@ -22,6 +23,52 @@ export type AiActionSuggestion = {
   kind: "navigate" | "review";
 };
 
+// ---------------------------------------------------------------------------
+// AI actions (propose → validate → preview → confirm)
+// ---------------------------------------------------------------------------
+
+export type AiTransactionDraft = {
+  type: "expense" | "income";
+  name: string;
+  amount: number;
+  category: string;
+  date: string;
+  description: string;
+  walletId: number | null;
+};
+
+export type AiGoalDraft = {
+  name: string;
+  emoji: string;
+  targetAmount: number;
+  targetDate: string | null;
+  note: string;
+};
+
+export type AiBudgetDraft = {
+  month: string;
+  amount: number;
+};
+
+export type AiActionDraft =
+  | {
+      type: "add_transaction";
+      summary: string;
+      transaction: AiTransactionDraft;
+    }
+  | {
+      type: "create_goal";
+      summary: string;
+      goal: AiGoalDraft;
+    }
+  | {
+      type: "set_monthly_budget";
+      summary: string;
+      budget: AiBudgetDraft;
+    };
+
+export type AiActionType = AiActionDraft["type"];
+
 export type AiChatResponse = {
   answer: string;
   highlights: AiHighlight[];
@@ -30,6 +77,7 @@ export type AiChatResponse = {
   confidence: AiConfidence;
   mode: "ai" | "deterministic";
   actions: AiActionSuggestion[];
+  action: AiActionDraft | null;
 };
 
 export type AiContextSnapshot = {
@@ -68,10 +116,39 @@ export type AiContextSnapshot = {
   activeRecurringCount: number;
   recurringMonthlyExpense: number;
   alertTitles: string[];
+  memory: string[];
   forecast: {
     nextMonth: number;
     threeMonth: number;
     confidence: AiConfidence;
     monthsAnalyzed: number;
   } | null;
+};
+
+// ---------------------------------------------------------------------------
+// Financial memory + activity log
+// ---------------------------------------------------------------------------
+
+export type AiMemoryKind = "note" | "preference" | "goal" | "constraint";
+
+export type AiMemoryEntry = {
+  id: number;
+  content: string;
+  kind: AiMemoryKind;
+  createdAt: string;
+};
+
+export type AiActivityStatus = "completed" | "undone" | "failed";
+
+export type AiActivityEntity = "transaction" | "goal" | "budget";
+
+export type AiActivityEntry = {
+  id: number;
+  kind: "question" | "action" | "memory";
+  title: string;
+  detail: Record<string, unknown>;
+  status: AiActivityStatus;
+  undoable: boolean;
+  createdAt: string;
+  undoneAt: string | null;
 };

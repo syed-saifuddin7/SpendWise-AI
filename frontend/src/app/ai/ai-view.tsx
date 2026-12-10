@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowUpRight,
   Bot,
@@ -17,13 +18,24 @@ import { formatMoney } from "@/lib/finance";
 import type { ForecastData } from "@/lib/forecast";
 
 import { deriveProactiveInsights } from "@/lib/ai/insights";
-import type { AiChatResponse, AiContextSnapshot } from "@/lib/ai/types";
+import type {
+  AiActivityEntry,
+  AiChatResponse,
+  AiContextSnapshot,
+  AiMemoryEntry,
+} from "@/lib/ai/types";
+
+import { ActionPreview } from "./action-preview";
+import { ActivityPanel } from "./activity-panel";
+import { MemoryPanel } from "./memory-panel";
 
 type Props = {
   context: AiContextSnapshot;
   forecast: ForecastData["calculation"] | null;
   aiSummary: string | null;
   aiAvailable: boolean;
+  memoryEntries: AiMemoryEntry[];
+  activity: AiActivityEntry[];
 };
 
 const DEFAULT_QUESTIONS = [
@@ -52,11 +64,22 @@ function isAiChatResponse(
   );
 }
 
-export function AiView({ context, forecast, aiSummary, aiAvailable }: Props) {
+export function AiView({
+  context,
+  forecast,
+  aiSummary,
+  aiAvailable,
+  memoryEntries,
+  activity,
+}: Props) {
+  const router = useRouter();
   const [question, setQuestion] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [response, setResponse] = useState<AiChatResponse | null>(null);
+  const [actionBusy, setActionBusy] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const insights = deriveProactiveInsights({
     currency: context.currency,
@@ -76,6 +99,8 @@ export function AiView({ context, forecast, aiSummary, aiAvailable }: Props) {
     if (!trimmed || loading) return;
     setLoading(true);
     setError(null);
+    setActionError(null);
+    setNotice(null);
 
     try {
       const res = await fetch("/api/ai/chat", {
@@ -103,6 +128,48 @@ export function AiView({ context, forecast, aiSummary, aiAvailable }: Props) {
     }
   }
 
+  async function confirmAction() {
+    const action = response?.action;
+    if (!action || actionBusy) return;
+
+    setActionBusy(true);
+    setActionError(null);
+    setNotice(null);
+
+    try {
+      const res = await fetch("/api/ai/actions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action }),
+      });
+      const payload = (await res.json()) as {
+        ok?: boolean;
+        message?: string;
+        error?: string;
+      };
+
+      if (!res.ok || !payload.ok) {
+        setActionError(payload.error ?? "Could not save that action.");
+        return;
+      }
+
+      setResponse((current) =>
+        current ? { ...current, action: null } : current,
+      );
+      setNotice(payload.message ?? "Action saved.");
+      router.refresh();
+    } catch {
+      setActionError("Could not save that action.");
+    } finally {
+      setActionBusy(false);
+    }
+  }
+
+  function cancelAction() {
+    setActionError(null);
+    setResponse((current) => (current ? { ...current, action: null } : current));
+  }
+
   return (
     <div className="sw-stagger">
       <div className="sw-card sw-card-lift mb-4 flex gap-3 p-5">
@@ -115,9 +182,10 @@ export function AiView({ context, forecast, aiSummary, aiAvailable }: Props) {
         <div>
           <b>Ask SpendWise AI</b>
           <p className="mt-1 text-sm leading-6 sw-muted">
-            Grounded answers from your real SpendWise data. The AI is read-only,
-            uses server-side Gemini only when configured, and falls back to
-            deterministic answers when it can&apos;t.
+            Grounded answers from your real SpendWise data. It can propose a
+            transaction, goal or budget, but nothing is written until you
+            confirm. Gemini phrases answers server-side when configured and
+            falls back to deterministic logic when it can&apos;t.
           </p>
         </div>
       </div>
@@ -175,6 +243,16 @@ export function AiView({ context, forecast, aiSummary, aiAvailable }: Props) {
               </p>
             )}
 
+            {notice && (
+              <p
+                className="rounded-xl p-3 text-sm font-semibold"
+                style={{ background: "color-mix(in srgb, var(--brand) 12%, transparent)", color: "var(--brand)" }}
+                data-testid="ai-action-notice"
+              >
+                {notice}
+              </p>
+            )}
+
             {response ? (
               <div className="space-y-3" data-testid="ai-answer">
                 <div
@@ -218,6 +296,17 @@ export function AiView({ context, forecast, aiSummary, aiAvailable }: Props) {
                     ))}
                   </div>
                 )}
+
+                {response.action ? (
+                  <ActionPreview
+                    action={response.action}
+                    currency={context.currency}
+                    busy={actionBusy}
+                    error={actionError}
+                    onConfirm={() => void confirmAction()}
+                    onCancel={cancelAction}
+                  />
+                ) : null}
 
                 <p className="text-xs sw-muted">
                   Sources: {response.sources.join(", ")}. AI can make mistakes; review before taking action.
@@ -358,10 +447,15 @@ export function AiView({ context, forecast, aiSummary, aiAvailable }: Props) {
         </Section>
       </div>
 
+      <div className="mt-4 grid gap-4 xl:grid-cols-2">
+        <MemoryPanel entries={memoryEntries} onChanged={() => router.refresh()} />
+        <ActivityPanel entries={activity} onChanged={() => router.refresh()} />
+      </div>
+
       <p className="mt-4 text-xs sw-muted">
-        SpendWise AI v3 is read-only for now. It can answer questions and surface
-        insights, but it never creates, edits, or deletes your data. Future
-        action features will require explicit confirmation before any write.
+        AI writes are explicit: confirm a preview before anything is saved, and
+        every confirmed action is logged with an undo option. Memory and activity
+        are stored per account and never shared.
       </p>
     </div>
   );

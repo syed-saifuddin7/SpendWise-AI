@@ -3,6 +3,7 @@ import "server-only";
 import { formatMoney } from "@/lib/finance";
 
 import { callGeminiText, isGeminiConfigured } from "./gemini";
+import { detectActionIntent } from "./actions";
 import type { AiChatResponse, AiContextSnapshot, AiSource } from "./types";
 
 const MAX_QUESTION = 500;
@@ -160,6 +161,7 @@ function deterministicAnswer(
     confidence: "high",
     mode: "deterministic",
     actions: actions.slice(0, 2),
+    action: null,
   };
 }
 
@@ -226,6 +228,22 @@ export async function answerAiQuestion(input: {
       ...fallback,
       answer: "Ask a question about your spending, budget, bills, goals or forecast.",
       mode: "deterministic",
+      action: null,
+    };
+  }
+
+  const action = detectActionIntent(question, input.context.currency);
+
+  if (action) {
+    return {
+      answer: `${action.summary} Review the details below and confirm to save it. Nothing is written until you confirm.`,
+      highlights: [],
+      followUps: [],
+      sources: [],
+      confidence: "high",
+      mode: "deterministic",
+      actions: [],
+      action,
     };
   }
 
@@ -236,7 +254,8 @@ export async function answerAiQuestion(input: {
   const prompt = [
     "You are SpendWise AI, a personal finance assistant inside SpendWise.",
     "Answer using only the provided JSON context. Do not invent transactions, accounts, merchants, or advice that requires missing data.",
-    "Never claim you changed any data. You are read-only in this version.",
+    "Never claim you changed any data. The app asks the user to confirm any create/update action separately.",
+    "Entries in `memory` are user-written preferences and reminders. Use them as guidance, never as transactions or balances.",
     "Return ONLY JSON with this shape:",
     '{"answer":"string","highlights":[{"label":"string","value":"string","tone":"good|warn|bad|neutral"}],"followUps":["string"],"confidence":"high|medium|low"}',
     "Rules: answer <= 120 words, practical and specific, mention currency values from context when relevant, no markdown.",
