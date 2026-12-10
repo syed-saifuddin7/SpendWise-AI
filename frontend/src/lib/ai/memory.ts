@@ -74,12 +74,16 @@ export async function addMemory(
     .single();
 
   if (error) {
+    const missingTable =
+      error.code === "42P01" ||
+      error.code === "PGRST205" ||
+      /schema cache/i.test(error.message);
+
     return {
       ok: false,
-      error:
-        error.code === "42P01"
-          ? "Financial memory needs migration 0008_ai_v3.sql to be run."
-          : `Could not save that memory: ${error.message}`,
+      error: missingTable
+        ? "Financial memory needs migration 0008_ai_v3.sql to be run."
+        : `Could not save that memory: ${error.message}`,
     };
   }
 

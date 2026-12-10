@@ -98,12 +98,16 @@ export async function recordActivity(
     .single();
 
   if (error) {
+    const missingTable =
+      error.code === "42P01" ||
+      error.code === "PGRST205" ||
+      /schema cache/i.test(error.message);
+
     return {
       ok: false,
-      error:
-        error.code === "42P01"
-          ? "AI actions need migration 0008_ai_v3.sql to be run."
-          : `Could not log the action: ${error.message}`,
+      error: missingTable
+        ? "AI actions need migration 0008_ai_v3.sql to be run."
+        : `Could not log the action: ${error.message}`,
     };
   }
 
