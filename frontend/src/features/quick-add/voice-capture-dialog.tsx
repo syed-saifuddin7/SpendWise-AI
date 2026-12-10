@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { Mic, MicOff, X } from "lucide-react";
 
 import { notifySuccess } from "@/services";
+import { useOnlineStatus } from "@/hooks";
 import { useModalDialog } from "@/hooks/use-modal-dialog";
 import { categoryFitsKind } from "@/lib/categories";
 import { parseNaturalTransaction, type CapturedDraft } from "@/lib/capture/parse-natural";
@@ -34,6 +35,40 @@ type SpeechWindow = Window & {
 };
 
 const EMPTY_OPTIONS: CaptureOptions = { categories: [], wallets: [], hints: [] };
+
+const OPTIONS_CACHE_KEY = "spendwise:capture-options:v1";
+
+/** Category/wallet options cached from the last successful online load, so the
+ *  capture dialog can be reviewed offline without waiting on the server. */
+function readCachedOptions(): CaptureOptions | null {
+  if (typeof window === "undefined") return null;
+
+  try {
+    const raw = window.localStorage.getItem(OPTIONS_CACHE_KEY);
+    if (!raw) return null;
+
+    const parsed = JSON.parse(raw) as Partial<CaptureOptions>;
+    if (!Array.isArray(parsed.categories) || !Array.isArray(parsed.wallets)) {
+      return null;
+    }
+
+    return {
+      categories: parsed.categories,
+      wallets: parsed.wallets,
+      hints: Array.isArray(parsed.hints) ? parsed.hints : [],
+    };
+  } catch {
+    return null;
+  }
+}
+
+function cacheOptions(options: CaptureOptions) {
+  try {
+    window.localStorage.setItem(OPTIONS_CACHE_KEY, JSON.stringify(options));
+  } catch {
+    // Private mode or full storage. Offline capture still works with defaults.
+  }
+}
 
 function findHint(
   draft: CapturedDraft,
@@ -88,8 +123,14 @@ export function VoiceCaptureDialog({
 
   const [text, setText] = useState("");
   const [draft, setDraft] = useState<CapturedDraft | null>(null);
-  const [options, setOptions] = useState<CaptureOptions>(EMPTY_OPTIONS);
-  const [ready, setReady] = useState(false);
+  const [options, setOptions] = useState<CaptureOptions>(
+    () => readCachedOptions() ?? EMPTY_OPTIONS,
+  );
+  const [ready, setReady] = useState(() => {
+    if (typeof navigator === "undefined") return false;
+    if (!navigator.onLine) return true;
+    return readCachedOptions() !== null;
+  });
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const [listening, setListening] = useState(false);
@@ -99,8 +140,14 @@ export function VoiceCaptureDialog({
 
   const suggestion = useMemo(() => parseNaturalTransaction(text), [text]);
 
+  // Offline, the options Server Action cannot finish. Reviewing with the cached
+  // (or built-in) categories is enough: the server resolves the final category
+  // when the queued entry syncs.
+  const online = useOnlineStatus();
+  const canReview = ready || !online;
+
   useEffect(() => {
-    if (!open) return;
+    if (!open || !online) return;
 
     let active = true;
 
@@ -108,6 +155,7 @@ export function VoiceCaptureDialog({
       .then((result) => {
         if (!active) return;
         setOptions(result);
+        cacheOptions(result);
         setReady(true);
       })
       .catch(() => {
@@ -121,10 +169,10 @@ export function VoiceCaptureDialog({
       recognitionRef.current?.stop();
       recognitionRef.current = null;
     };
-  }, [open]);
+  }, [open, online]);
 
   function review() {
-    if (!ready) return;
+    if (!canReview) return;
 
     if (!suggestion.ok) {
       setError(suggestion.error);
@@ -342,12 +390,12 @@ export function VoiceCaptureDialog({
             <button
               type="button"
               onClick={review}
-              disabled={!ready}
+              disabled={!canReview}
               aria-label="Review"
               className="h-10 shrink-0 rounded-xl border px-4 text-sm font-semibold disabled:opacity-60"
               style={{ borderColor: "var(--line)" }}
             >
-              {ready ? "Review" : "Loading…"}
+              {canReview ? "Review" : "Loading…"}
             </button>
           </div>
 
