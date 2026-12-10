@@ -50,7 +50,12 @@ export async function updateSession(request: NextRequest) {
 
   const { pathname, search } = request.nextUrl;
 
-  if (!user && !isPublicPath(pathname)) {
+  // API routes answer with their own JSON 401. Redirecting them to the HTML
+  // login page would break fetch callers such as the offline sync engine,
+  // which needs a real status code to know the session expired.
+  const isApiRoute = pathname === "/api" || pathname.startsWith("/api/");
+
+  if (!user && !isPublicPath(pathname) && !isApiRoute) {
     const redirectUrl = request.nextUrl.clone();
     redirectUrl.pathname = "/login";
     redirectUrl.search = "";
