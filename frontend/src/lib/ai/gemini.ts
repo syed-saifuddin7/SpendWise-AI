@@ -130,10 +130,10 @@ export async function callGeminiText(prompt: string): Promise<string> {
   }
 
   return raw
-    .replace(/^```(?:text|markdown)?\s*/i, "")
+    .replace(/^```(?:text|markdown|json)?\s*/i, "")
     .replace(/\s*```$/, "")
     .trim()
-    .slice(0, 600);
+    .slice(0, 1500);
 }
 
 export function friendlyAiError(error: unknown) {

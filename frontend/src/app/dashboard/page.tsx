@@ -25,6 +25,7 @@ import { formatMoney } from "@/lib/finance";
 import { dueLabel } from "@/lib/recurring";
 
 import { AlertsCard } from "./alerts-card";
+import { AiInsightsCard } from "./ai-insights-card";
 
 export default async function Page() {
   const data = await getDashboardData();
@@ -130,8 +131,9 @@ export default async function Page() {
         />
       </div>
 
-      <div className="mt-4">
+      <div className="mt-4 grid gap-4 xl:grid-cols-2">
         <AlertsCard />
+        <AiInsightsCard data={data} />
       </div>
 
       <div className="sw-stagger mt-4 grid gap-4 xl:grid-cols-[1.6fr_1fr]">

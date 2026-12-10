@@ -1,18 +1,23 @@
 import { Shell } from "@/components/spendwise/shell";
-import { getForecastData } from "@/lib/data/forecast";
+import { getAiPageData } from "@/lib/ai/context";
 
 import { AiView } from "./ai-view";
 
 export default async function Page() {
-  const data = await getForecastData();
+  const data = await getAiPageData();
 
   return (
     <Shell
       title="SpendWise AI"
-      subtitle="A grounded forecast of where your spending is heading."
+      subtitle="Ask questions and get grounded insights from your real spending data."
       user={{ name: data.user.name, email: data.user.email }}
     >
-      <AiView data={data} />
+      <AiView
+        context={data.context}
+        forecast={data.forecast}
+        aiSummary={data.aiSummary}
+        aiAvailable={data.aiAvailable}
+      />
     </Shell>
   );
 }

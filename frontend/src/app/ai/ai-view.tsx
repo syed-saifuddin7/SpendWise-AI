@@ -1,28 +1,107 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowUpRight, Sparkles, TrendingUp } from "lucide-react";
-
 import {
-  Bars,
-  Metric,
-  Section,
-} from "@/components/spendwise/ui";
+  ArrowUpRight,
+  Bot,
+  Loader2,
+  SendHorizontal,
+  Sparkles,
+  TrendingUp,
+  Wallet,
+} from "lucide-react";
+import { useState } from "react";
+
+import { Bars, Metric, Section } from "@/components/spendwise/ui";
 import { formatMoney } from "@/lib/finance";
-import {
-  deterministicForecastSummary,
-  type ForecastData,
-} from "@/lib/forecast";
+import type { ForecastData } from "@/lib/forecast";
 
-export function AiView({ data }: { data: ForecastData }) {
-  const { calculation, currency } = data;
-  const next = calculation.points[0];
-  const threeMonthTotal = calculation.points.reduce(
-    (total, point) => total + point.projectedExpense,
-    0,
+import { deriveProactiveInsights } from "@/lib/ai/insights";
+import type { AiChatResponse, AiContextSnapshot } from "@/lib/ai/types";
+
+type Props = {
+  context: AiContextSnapshot;
+  forecast: ForecastData["calculation"] | null;
+  aiSummary: string | null;
+  aiAvailable: boolean;
+};
+
+const DEFAULT_QUESTIONS = [
+  "How am I doing this month?",
+  "Where did most of my money go?",
+  "Am I on track with my budget?",
+  "What bills are coming up?",
+];
+
+function toneColor(tone: AiChatResponse["highlights"][number]["tone"]) {
+  if (tone === "good") return "var(--brand)";
+  if (tone === "warn") return "var(--warn)";
+  if (tone === "bad") return "var(--danger)";
+  return "var(--muted)";
+}
+
+function isAiChatResponse(
+  payload: AiChatResponse | { error?: string },
+): payload is AiChatResponse {
+  return (
+    typeof (payload as AiChatResponse).answer === "string" &&
+    Array.isArray((payload as AiChatResponse).highlights) &&
+    Array.isArray((payload as AiChatResponse).followUps) &&
+    Array.isArray((payload as AiChatResponse).sources) &&
+    Array.isArray((payload as AiChatResponse).actions)
   );
-  const summary =
-    data.aiSummary ?? deterministicForecastSummary(calculation, currency);
+}
+
+export function AiView({ context, forecast, aiSummary, aiAvailable }: Props) {
+  const [question, setQuestion] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [response, setResponse] = useState<AiChatResponse | null>(null);
+
+  const insights = deriveProactiveInsights({
+    currency: context.currency,
+    budget: context.budget,
+    budgetUsedPercent: context.budgetUsedPercent,
+    budgetLeft: context.budgetLeft,
+    categories: context.topCategories,
+    upcomingBills: context.upcomingBills,
+    netCashFlow: context.netCashFlow,
+  });
+  const next = forecast?.points[0] ?? null;
+  const threeMonthTotal =
+    forecast?.points.reduce((total, point) => total + point.projectedExpense, 0) ?? 0;
+
+  async function ask(value: string) {
+    const trimmed = value.trim();
+    if (!trimmed || loading) return;
+    setLoading(true);
+    setError(null);
+
+    try {
+      const res = await fetch("/api/ai/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question: trimmed }),
+      });
+      const payload = (await res.json()) as
+        | AiChatResponse
+        | { error?: string };
+      if (!res.ok || !isAiChatResponse(payload)) {
+        setError(
+          !isAiChatResponse(payload) && payload.error
+            ? payload.error
+            : "Could not answer that right now.",
+        );
+        return;
+      }
+      setResponse(payload);
+      setQuestion("");
+    } catch {
+      setError("Could not answer that right now.");
+    } finally {
+      setLoading(false);
+    }
+  }
 
   return (
     <div className="sw-stagger">
@@ -34,68 +113,206 @@ export function AiView({ data }: { data: ForecastData }) {
           <Sparkles size={19} />
         </span>
         <div>
-          <b>Spending forecast</b>
+          <b>Ask SpendWise AI</b>
           <p className="mt-1 text-sm leading-6 sw-muted">
-            Built from your completed months. The AI key stays on the server and
-            only shapes the wording — the numbers are always computed locally.
+            Grounded answers from your real SpendWise data. The AI is read-only,
+            uses server-side Gemini only when configured, and falls back to
+            deterministic answers when it can&apos;t.
           </p>
         </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 xl:grid-cols-[1.1fr_0.9fr]">
+        <Section title="Ask about your money">
+          <div className="space-y-3">
+            <div className="flex gap-2">
+              <input
+                value={question}
+                onChange={(event) => setQuestion(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    void ask(question);
+                  }
+                }}
+                placeholder="Ask about spending, budgets, bills, goals..."
+                className="min-w-0 flex-1 rounded-xl border px-3 py-2 text-sm"
+                style={{ borderColor: "var(--line)", background: "var(--bg)" }}
+                aria-label="Ask SpendWise AI"
+                data-testid="ai-question"
+              />
+              <button
+                type="button"
+                onClick={() => void ask(question)}
+                disabled={loading || !question.trim()}
+                className="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+                style={{ background: "var(--ai)" }}
+                data-testid="ai-ask"
+              >
+                {loading ? <Loader2 size={15} className="animate-spin" /> : <SendHorizontal size={15} />}
+                Ask
+              </button>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              {DEFAULT_QUESTIONS.map((item) => (
+                <button
+                  key={item}
+                  type="button"
+                  onClick={() => void ask(item)}
+                  className="rounded-full border px-3 py-1.5 text-xs font-semibold hover:brightness-95"
+                  style={{ borderColor: "var(--line)", background: "var(--bg)" }}
+                  data-testid="ai-suggestion"
+                >
+                  {item}
+                </button>
+              ))}
+            </div>
+
+            {error && (
+              <p className="rounded-xl p-3 text-sm" style={{ background: "var(--bg)", color: "var(--danger)" }}>
+                {error}
+              </p>
+            )}
+
+            {response ? (
+              <div className="space-y-3" data-testid="ai-answer">
+                <div
+                  className="rounded-2xl p-4"
+                  style={{ background: "color-mix(in srgb, var(--ai) 8%, transparent)" }}
+                >
+                  <div className="mb-2 flex items-center gap-2 text-xs font-semibold sw-muted">
+                    <Bot size={14} style={{ color: "var(--ai)" }} />
+                    {response.mode === "ai" ? "AI answer" : "Deterministic answer"}
+                    <span>·</span>
+                    <span>{response.confidence} confidence</span>
+                  </div>
+                  <p className="text-sm leading-7">{response.answer}</p>
+                </div>
+
+                {response.highlights.length > 0 && (
+                  <div className="grid gap-2 sm:grid-cols-3">
+                    {response.highlights.map((item) => (
+                      <div key={`${item.label}-${item.value}`} className="rounded-xl p-3" style={{ background: "var(--bg)" }}>
+                        <p className="text-xs sw-muted">{item.label}</p>
+                        <p className="mt-1 font-bold" style={{ color: toneColor(item.tone) }}>
+                          {item.value}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {response.actions.length > 0 && (
+                  <div className="flex flex-wrap gap-2">
+                    {response.actions.map((action) => (
+                      <Link
+                        key={`${action.href}-${action.label}`}
+                        href={action.href}
+                        className="inline-flex items-center gap-1 rounded-lg border px-3 py-1.5 text-xs font-semibold hover:brightness-95"
+                        style={{ borderColor: "var(--line)" }}
+                      >
+                        {action.label}
+                        <ArrowUpRight size={13} />
+                      </Link>
+                    ))}
+                  </div>
+                )}
+
+                <p className="text-xs sw-muted">
+                  Sources: {response.sources.join(", ")}. AI can make mistakes; review before taking action.
+                </p>
+              </div>
+            ) : (
+              <div className="rounded-2xl p-4 text-sm leading-7 sw-muted" style={{ background: "var(--bg)" }}>
+                Ask a question and SpendWise will answer from your budgets, transactions, bills, goals and forecast.
+                {aiAvailable
+                  ? " Gemini is configured for phrasing, but numbers come from your data."
+                  : " Gemini is not configured, so answers use deterministic local logic."}
+              </div>
+            )}
+          </div>
+        </Section>
+
+        <Section title="Proactive insights">
+          {insights.length === 0 ? (
+            <p className="text-sm sw-muted">No insights yet. Add transactions, budgets or goals to get personalized guidance.</p>
+          ) : (
+            <div className="space-y-3">
+              {insights.map((insight) => (
+                <Link
+                  key={insight.id}
+                  href={insight.href}
+                  className="block rounded-xl p-3 transition hover:brightness-95"
+                  style={{ background: "var(--bg)" }}
+                >
+                  <b className="block text-sm">{insight.title}</b>
+                  <p className="mt-1 text-sm leading-6 sw-muted">{insight.body}</p>
+                </Link>
+              ))}
+            </div>
+          )}
+          <p className="mt-4 text-xs sw-muted">
+            Insights are grounded in your current SpendWise data. They do not make changes automatically.
+          </p>
+        </Section>
+      </div>
+
+      <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Metric
-          label="Next month"
-          value={formatMoney(next.projectedExpense, currency)}
-          note={`${next.label} · ${formatMoney(next.low, currency)}–${formatMoney(next.high, currency)}`}
+          label="Next month forecast"
+          value={next ? formatMoney(next.projectedExpense, context.currency) : "—"}
+          note={next ? `${next.label} projection` : "Not enough data"}
           icon={<TrendingUp size={17} />}
         />
         <Metric
           label="3-month outlook"
-          value={formatMoney(threeMonthTotal, currency)}
-          note="combined projected spend"
+          value={formatMoney(threeMonthTotal, context.currency)}
+          note="projected spend"
           icon={<Sparkles size={17} />}
         />
         <Metric
-          label="Monthly trend"
-          value={`${calculation.slope >= 0 ? "+" : ""}${formatMoney(
-            Math.abs(calculation.slope),
-            currency,
-          )}`}
-          note="per month, from history"
-          good={calculation.slope <= 0}
+          label="Monthly cash flow"
+          value={formatMoney(context.netCashFlow, context.currency)}
+          note={context.netCashFlow >= 0 ? "income above spending" : "spending above income"}
+          good={context.netCashFlow >= 0}
+          icon={<Wallet size={17} />}
         />
         <Metric
-          label="Confidence"
-          value={calculation.confidence}
-          note={`${calculation.monthsAnalyzed} completed month${
-            calculation.monthsAnalyzed === 1 ? "" : "s"
-          } analyzed`}
+          label="Forecast confidence"
+          value={forecast?.confidence ?? "low"}
+          note={`${forecast?.monthsAnalyzed ?? 0} completed month(s) analyzed`}
           icon={<ArrowUpRight size={17} />}
         />
       </div>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-[1.1fr_0.9fr]">
         <Section title="Projected spending">
-          <Bars
-            values={calculation.points.map((point) => point.projectedExpense)}
-            currency={currency}
-          />
-          <div className="mt-3 space-y-2 text-sm">
-            {calculation.points.map((point) => (
-              <div
-                key={point.monthKey}
-                className="flex items-center justify-between gap-3 rounded-xl p-2"
-                style={{ background: "var(--bg)" }}
-              >
-                <span className="font-semibold">{point.label}</span>
-                <span className="sw-muted">
-                  {formatMoney(point.low, currency)} –{" "}
-                  {formatMoney(point.high, currency)}
-                </span>
-                <b>{formatMoney(point.projectedExpense, currency)}</b>
+          {forecast ? (
+            <>
+              <Bars
+                values={forecast.points.map((point) => point.projectedExpense)}
+                currency={context.currency}
+              />
+              <div className="mt-3 space-y-2 text-sm">
+                {forecast.points.map((point) => (
+                  <div
+                    key={point.monthKey}
+                    className="flex items-center justify-between gap-3 rounded-xl p-2"
+                    style={{ background: "var(--bg)" }}
+                  >
+                    <span className="font-semibold">{point.label}</span>
+                    <span className="sw-muted">
+                      {formatMoney(point.low, context.currency)} – {formatMoney(point.high, context.currency)}
+                    </span>
+                    <b>{formatMoney(point.projectedExpense, context.currency)}</b>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
+            </>
+          ) : (
+            <p className="text-sm sw-muted">Forecast will appear after you have completed-month transaction history.</p>
+          )}
         </Section>
 
         <Section
@@ -104,28 +321,29 @@ export function AiView({ data }: { data: ForecastData }) {
             <span
               className="rounded-lg px-2 py-1 text-xs font-bold"
               style={{
-                background: data.aiSummary
+                background: aiSummary
                   ? "color-mix(in srgb, var(--ai) 14%, transparent)"
                   : "var(--bg)",
-                color: data.aiSummary ? "var(--ai)" : "var(--muted)",
+                color: aiSummary ? "var(--ai)" : "var(--muted)",
               }}
             >
-              {data.aiSummary ? "AI insight" : "Deterministic"}
+              {aiSummary ? "AI insight" : "Deterministic"}
             </span>
           }
         >
           <p
             className="rounded-2xl p-4 text-sm leading-7"
-            style={{
-              background: "color-mix(in srgb, var(--ai) 8%, transparent)",
-            }}
+            style={{ background: "color-mix(in srgb, var(--ai) 8%, transparent)" }}
           >
-            {summary}
+            {aiSummary ??
+              (forecast
+                ? `Projected next month spending is ${formatMoney(next?.projectedExpense ?? 0, context.currency)} based on ${forecast.monthsAnalyzed} completed month(s).`
+                : "Add transactions to unlock projections.")}
           </p>
           <p className="mt-3 text-xs sw-muted">
-            {data.aiSummary
+            {aiSummary
               ? "Phrased with Gemini using aggregate totals only."
-              : data.aiAvailable
+              : aiAvailable
                 ? "AI insight was unavailable, so a deterministic summary is shown."
                 : "Add a server-side Gemini key to enable AI phrasing. The forecast works without it."}
           </p>
@@ -140,30 +358,11 @@ export function AiView({ data }: { data: ForecastData }) {
         </Section>
       </div>
 
-      <div className="mt-4">
-        <Section title="How this is calculated">
-          <ul className="space-y-2 text-sm sw-muted">
-            <li>
-              Uses up to 12 completed months of income and expense totals from
-              your Supabase data.
-            </li>
-            <li>
-              Applies a linear trend when at least three months exist, and a
-              flat average otherwise.
-            </li>
-            <li>
-              Floors projected spend at{" "}
-              <b style={{ color: "var(--text)" }}>
-                {formatMoney(calculation.recurringMonthlyExpense, currency)}
-              </b>{" "}
-              of active recurring commitments.
-            </li>
-          </ul>
-          <p className="mt-4 text-xs sw-muted">
-            AI can make mistakes. Review financial actions before confirming.
-          </p>
-        </Section>
-      </div>
+      <p className="mt-4 text-xs sw-muted">
+        SpendWise AI v3 is read-only for now. It can answer questions and surface
+        insights, but it never creates, edits, or deletes your data. Future
+        action features will require explicit confirmation before any write.
+      </p>
     </div>
   );
 }
