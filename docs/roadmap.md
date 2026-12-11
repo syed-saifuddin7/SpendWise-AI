@@ -2,7 +2,7 @@
 
 Source of truth: the checklist supplied by Syed. Legend: ✅ done · 🟨 partial · ⬜ not started.
 
-Last reconciled: 2026-12-10. Phases 23–28 are complete, Phase 25's cross-user attack proof is green (80/80), Phase 28 shipped across `9685c9d`, `815eb8a`, `4c875e9`, `ad820e5`, `cdf0497`, `042cfce`, `e662c85` and `03fb264` with all eight staging suites green and zero test rows left, Phase 30.1 shipped as `e33fa14`, and Phase 29 shipped in two slices: read-only Q&A + insights (`c4a9e40`, 15/15 staging checks) and confirmed actions + memory + activity + undo (`74728f2`, `a0cb178`, `3b6e3b0`, 34/34 staging checks behind migration `0008_ai_v3.sql`).
+Last reconciled: 2026-12-11. Phases 23–28 are complete, Phase 25's cross-user attack proof is green (80/80), Phase 28 shipped across `9685c9d`, `815eb8a`, `4c875e9`, `ad820e5`, `cdf0497`, `042cfce`, `e662c85` and `03fb264` with all eight staging suites green and zero test rows left, Phase 30.1 shipped as `e33fa14`, Phase 29 shipped in two slices: read-only Q&A + insights (`c4a9e40`, 15/15 staging checks) and confirmed actions + memory + activity + undo (`74728f2`, `a0cb178`, `3b6e3b0`, 34/34 staging checks behind migration `0008_ai_v3.sql`), and Phase 30.4–30.5 landed the offline foundation across `4b476dc`, `632934e`, `8c0c0c2`, `d0e4c22`, `f6eadd6` and `d9addb6` with 12/12 authenticated offline checks and 6/6 anonymous shell checks, pending migration `0009_offline_sync.sql` for server-side replay dedupe.
 
 ## TL;DR
 
@@ -112,8 +112,8 @@ Phase 29 is complete. `/ai` is a grounded assistant that can answer questions, s
 - ✅ 30.1 PWA — manifest, icons, install prompt eligibility, standalone mode (`e33fa14`)
 - 🟨 30.2 Mobile-first experience — responsive shell + bottom nav exist; no purpose-built mobile screens
 - ⬜ 30.3 Notifications + preferences
-- ⬜ 30.4 Offline mode / local queue
-- ⬜ 30.5 Offline conflict handling
+- 🟨 30.4 Offline mode / local queue — hand-rolled service worker caches the app shell, the last visited page and the `/offline` screen; expenses captured offline are stored in an IndexedDB queue that survives a full browser restart, replayed through an authenticated `/api/offline/transactions` route with a `client_id` idempotency key. The capture dialog caches category/wallet options in `localStorage` so review works with no connection. Staging: 12/12 authenticated offline checks and 6/6 anonymous shell checks. Remaining: run migration `0009_offline_sync.sql` so replays are deduped on the server (`4b476dc`, `632934e`, `8c0c0c2`, `d0e4c22`)
+- 🟨 30.5 Offline conflict handling — replays are serialized across tabs/pages with the Web Locks API, a replay that would be duplicated is treated as success once `client_id` exists, and each request has a 20s deadline so a stuck replay cannot hold the sync lock; an expired session stops the run and points the user at `/offline` (`f6eadd6`, `d9addb6`). Remaining: explicit conflict/merge UI for records edited or deleted on both sides, and a visible retry/backoff policy
 - ⬜ 30.6 Universal search
 - ⬜ 30.7 Dashboard customization (rearrange/hide cards)
 - ⬜ 30.8 Full account export (CSV/JSON/ZIP)
@@ -123,6 +123,8 @@ Phase 29 is complete. `/ai` is a grounded assistant that can answer questions, s
 - ⬜ 30.12 Native release pipeline — app icons, splash screens, signing keys, update channel, store metadata
 
 30.1 makes the app installable from the browser. 30.10–30.12 are the actual downloadable binaries/store packages.
+
+The offline slice (30.4–30.5) was verified on staging in three passes: the authenticated suite loads `/dashboard` with the service worker active, opens it again with DNS blocked, captures "spent 175 on pizza today" offline, shows it in `/offline`, keeps it through a full browser restart, drains the queue on reconnect and writes exactly one `Pizza` / Food / 175 row; the anonymous shell suite confirms the service worker installs, precaches `/offline` plus its scripts and styles, opens it cold with no network, and recovers the online shell. Every seeded row was removed afterwards. The only open item is migration `0009_offline_sync.sql`: without `transactions.client_id` the replay route falls back to a plain insert, so a duplicate can still land if two replays race; the Web Lock makes that unlikely, and the migration closes it completely.
 
 ## Phase 31 — Security, migration & final testing 🟨
 
