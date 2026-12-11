@@ -22,9 +22,26 @@ export function isOnlineNow() {
 }
 
 /**
+ * Only one tab or page may replay the queue at a time. Without this, a page
+ * load that happens while a replay is still in flight could post the same
+ * entry again before the first response removes it. The lock is released when
+ * the document unloads, so a navigation cannot strand a queued entry.
+ */
+async function withSyncLock(run: () => Promise<SyncSummary>): Promise<SyncSummary> {
+  const locks = typeof navigator === "undefined" ? undefined : navigator.locks;
+
+  if (!locks?.request) return run();
+
+  // The DOM typings do not model that the lock callback may be async, so this
+  // awaits the nested promise the runtime flattens for us.
+  return await locks.request("spendwise-offline-sync", run);
+}
+
+/**
  * Replays queued transactions against the authenticated sync route. Safe to
- * call often: concurrent calls share one run, and a run stops early if the
- * network drops so it never hammers the server.
+ * call often: concurrent calls share one run, a run stops early if the network
+ * drops so it never hammers the server, and the queue is re-read inside the
+ * cross-page lock so a run never sends an entry another page just synced.
  */
 export function syncQueuedTransactions(): Promise<SyncSummary> {
   if (!isOnlineNow()) {
@@ -37,7 +54,7 @@ export function syncQueuedTransactions(): Promise<SyncSummary> {
   }
 
   if (!inFlight) {
-    inFlight = runSync().finally(() => {
+    inFlight = withSyncLock(runSync).finally(() => {
       inFlight = null;
     });
   }
