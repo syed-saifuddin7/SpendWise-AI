@@ -81,6 +81,9 @@ async function runSync(): Promise<SyncSummary> {
       const response = await fetch("/api/offline/transactions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        // A request that never settles would hold the cross-page sync lock and
+        // block every other tab, so give each replay a hard deadline.
+        signal: AbortSignal.timeout?.(20_000),
         body: JSON.stringify({
           clientId: item.id,
           transaction: {
