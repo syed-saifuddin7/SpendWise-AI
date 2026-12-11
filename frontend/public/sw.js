@@ -11,7 +11,7 @@
  * browser lands on /login (which is where sign-out redirects).
  */
 
-const VERSION = "v1";
+const VERSION = "v2";
 const PRECACHE = `spendwise-precache-${VERSION}`;
 const RUNTIME = `spendwise-runtime-${VERSION}`;
 
@@ -23,15 +23,40 @@ const PRECACHE_URLS = [
   "/favicon.ico",
 ];
 
+/**
+ * The offline screen is static HTML but still needs its styles and scripts to
+ * hydrate. Cache the build assets it references so it keeps working on a cold
+ * start with no connection.
+ */
+async function precacheOfflineAssets(cache) {
+  const response = await fetch("/offline", { cache: "reload" });
+  if (!response.ok) return;
+
+  await cache.put("/offline", response.clone());
+
+  const html = await response.text();
+  const assets = new Set();
+  const pattern = /(?:src|href)="(\/_next\/static\/[^"]+)"/g;
+
+  for (const match of html.matchAll(pattern)) {
+    assets.add(match[1]);
+  }
+
+  await Promise.allSettled(
+    [...assets].map((url) => cache.add(new Request(url, { cache: "reload" }))),
+  );
+}
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
     (async () => {
       const cache = await caches.open(PRECACHE);
       await Promise.allSettled(
-        PRECACHE_URLS.map((url) =>
+        PRECACHE_URLS.filter((url) => url !== "/offline").map((url) =>
           cache.add(new Request(url, { cache: "reload" })),
         ),
       );
+      await precacheOfflineAssets(cache);
       await self.skipWaiting();
     })(),
   );
