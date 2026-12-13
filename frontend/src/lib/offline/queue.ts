@@ -8,6 +8,8 @@
  * key, so replaying after a dropped response can never duplicate a row.
  */
 
+export type QueuedTransactionStatus = "pending" | "conflict";
+
 export type QueuedTransaction = {
   id: string;
   type: "expense" | "income";
@@ -20,7 +22,31 @@ export type QueuedTransaction = {
   createdAt: number;
   attempts: number;
   lastError: string | null;
+  /** When the automatic retry may run again. `null` means "not scheduled yet". */
+  nextAttemptAt: number | null;
+  /**
+   * `conflict` means a manual action is required — the server rejected the
+   * entry for a reason retrying cannot fix (for example, its wallet was
+   * deleted). Automatic sync skips conflicts; "Retry now" includes them.
+   */
+  status: QueuedTransactionStatus;
 };
+
+/** Exponential backoff, capped at 15 minutes, so a dead server is not hammered. */
+export function retryDelayMs(attempts: number) {
+  return Math.min(15 * 60_000, 15_000 * 2 ** Math.min(attempts, 6));
+}
+
+function normalizeEntry(entry: QueuedTransaction): QueuedTransaction {
+  return {
+    ...entry,
+    attempts: Number(entry.attempts) || 0,
+    lastError: entry.lastError ?? null,
+    nextAttemptAt:
+      typeof entry.nextAttemptAt === "number" ? entry.nextAttemptAt : null,
+    status: entry.status === "conflict" ? "conflict" : "pending",
+  };
+}
 
 export const QUEUE_CHANGED_EVENT = "spendwise:queue-changed";
 
@@ -84,7 +110,7 @@ export function notifyQueueChanged() {
 
 export type EnqueueTransactionInput = Omit<
   QueuedTransaction,
-  "id" | "createdAt" | "attempts" | "lastError"
+  "id" | "createdAt" | "attempts" | "lastError" | "nextAttemptAt" | "status"
 > & { id?: string };
 
 export async function enqueueTransaction(
@@ -102,6 +128,8 @@ export async function enqueueTransaction(
     createdAt: Date.now(),
     attempts: 0,
     lastError: null,
+    nextAttemptAt: null,
+    status: "pending",
   };
 
   if (!available()) {
@@ -123,6 +151,7 @@ export async function listQueuedTransactions(): Promise<QueuedTransaction[]> {
 
   return entries
     .filter((entry): entry is QueuedTransaction => Boolean(entry?.id))
+    .map(normalizeEntry)
     .sort((left, right) => left.createdAt - right.createdAt);
 }
 

@@ -4,21 +4,42 @@ import {
   listQueuedTransactions,
   notifyQueueChanged,
   removeQueuedTransaction,
+  retryDelayMs,
   updateQueuedTransaction,
 } from "./queue";
 
 export type SyncSummary = {
   synced: number;
   failed: number;
+  /** Entries the server rejected in a way retrying cannot fix. */
+  conflicts: number;
   remaining: number;
   /** True when the session expired, so the user must sign in before retrying. */
   sessionExpired: boolean;
+  /** When the next automatic retry becomes due, or `null` if none is queued. */
+  nextRetryAt: number | null;
+};
+
+export type SyncOptions = {
+  /** Manual sync: include conflict entries and ignore the backoff timer. */
+  force?: boolean;
 };
 
 let inFlight: Promise<SyncSummary> | null = null;
 
 export function isOnlineNow() {
   return typeof navigator === "undefined" ? true : navigator.onLine;
+}
+
+function offlineSummary(items: { length: number }): SyncSummary {
+  return {
+    synced: 0,
+    failed: 0,
+    conflicts: 0,
+    remaining: items.length,
+    sessionExpired: false,
+    nextRetryAt: null,
+  };
 }
 
 /**
@@ -38,23 +59,33 @@ async function withSyncLock(run: () => Promise<SyncSummary>): Promise<SyncSummar
 }
 
 /**
- * Replays queued transactions against the authenticated sync route. Safe to
- * call often: concurrent calls share one run, a run stops early if the network
- * drops so it never hammers the server, and the queue is re-read inside the
- * cross-page lock so a run never sends an entry another page just synced.
+ * Replays queued transactions against the authenticated sync route.
+ *
+ * Automatic calls share one run and respect the per-entry backoff timer.
+ * A manual `force` call waits for any automatic run to finish, then retries
+ * every entry — including ones the server previously rejected as conflicts.
  */
-export function syncQueuedTransactions(): Promise<SyncSummary> {
+export function syncQueuedTransactions(
+  options: SyncOptions = {},
+): Promise<SyncSummary> {
   if (!isOnlineNow()) {
-    return listQueuedTransactions().then((items) => ({
-      synced: 0,
-      failed: 0,
-      remaining: items.length,
-      sessionExpired: false,
-    }));
+    return listQueuedTransactions().then(offlineSummary);
+  }
+
+  if (options.force) {
+    const run = (inFlight ?? Promise.resolve())
+      .catch(() => undefined)
+      .then(() => withSyncLock(() => runSync(true)))
+      .finally(() => {
+        if (inFlight === run) inFlight = null;
+      });
+
+    inFlight = run;
+    return run;
   }
 
   if (!inFlight) {
-    inFlight = withSyncLock(runSync).finally(() => {
+    inFlight = withSyncLock(() => runSync(false)).finally(() => {
       inFlight = null;
     });
   }
@@ -62,20 +93,35 @@ export function syncQueuedTransactions(): Promise<SyncSummary> {
   return inFlight;
 }
 
-async function runSync(): Promise<SyncSummary> {
+async function runSync(force: boolean): Promise<SyncSummary> {
   let items;
   try {
     items = await listQueuedTransactions();
   } catch {
-    return { synced: 0, failed: 0, remaining: 0, sessionExpired: false };
+    return {
+      synced: 0,
+      failed: 0,
+      conflicts: 0,
+      remaining: 0,
+      sessionExpired: false,
+      nextRetryAt: null,
+    };
   }
 
+  const now = Date.now();
   let synced = 0;
   let failed = 0;
   let sessionExpired = false;
 
   for (const item of items) {
     if (!isOnlineNow()) break;
+
+    // An automatic pass skips conflicts (they need a human decision) and
+    // entries whose backoff window has not elapsed yet.
+    if (!force) {
+      if (item.status === "conflict") continue;
+      if (item.nextAttemptAt && item.nextAttemptAt > now) continue;
+    }
 
     try {
       const response = await fetch("/api/offline/transactions", {
@@ -116,29 +162,61 @@ async function runSync(): Promise<SyncSummary> {
         break;
       }
 
-      await updateQueuedTransaction(item.id, {
-        attempts: item.attempts + 1,
-        lastError: payload?.error ?? `Sync failed (${response.status}).`,
-      });
-      failed += 1;
+      const message = payload?.error ?? `Sync failed (${response.status}).`;
+      const retryable =
+        response.status === 408 ||
+        response.status === 429 ||
+        response.status >= 500;
+
+      if (retryable) {
+        failed += 1;
+        await updateQueuedTransaction(item.id, {
+          attempts: item.attempts + 1,
+          lastError: message,
+          status: "pending",
+          nextAttemptAt: Date.now() + retryDelayMs(item.attempts + 1),
+        });
+      } else {
+        // A 4xx (other than 401/408/429) is a semantic conflict: the record is
+        // invalid against current data, so automatic retries would loop.
+        await updateQueuedTransaction(item.id, {
+          attempts: item.attempts + 1,
+          lastError: message,
+          status: "conflict",
+          nextAttemptAt: null,
+        });
+      }
     } catch {
+      failed += 1;
       await updateQueuedTransaction(item.id, {
         attempts: item.attempts + 1,
         lastError: "Could not reach SpendWise. It will retry when you are online.",
+        status: "pending",
+        nextAttemptAt: Date.now() + retryDelayMs(item.attempts + 1),
       });
-      failed += 1;
       break;
     }
   }
 
   notifyQueueChanged();
 
-  let remaining = 0;
+  let remainingItems = items;
   try {
-    remaining = (await listQueuedTransactions()).length;
+    remainingItems = await listQueuedTransactions();
   } catch {
-    remaining = items.length - synced;
+    // Keep the pre-run snapshot as a best effort.
   }
 
-  return { synced, failed, remaining, sessionExpired };
+  const pendingRetry = remainingItems
+    .filter((item) => item.status !== "conflict" && item.nextAttemptAt)
+    .map((item) => Number(item.nextAttemptAt));
+
+  return {
+    synced,
+    failed,
+    conflicts: remainingItems.filter((item) => item.status === "conflict").length,
+    remaining: remainingItems.length,
+    sessionExpired,
+    nextRetryAt: pendingRetry.length ? Math.min(...pendingRetry) : null,
+  };
 }
