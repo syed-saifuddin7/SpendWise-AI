@@ -3,7 +3,15 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { getSupabaseEnv } from "./env";
 
-const PUBLIC_PATHS = ["/login", "/auth", "/offline", "/sw.js"];
+const PUBLIC_PATHS = [
+  "/login",
+  "/auth",
+  "/offline",
+  "/sw.js",
+  // Android Trusted Web Activity verification must be readable without a
+  // session, otherwise Chrome falls back to a browser toolbar.
+  "/.well-known",
+];
 
 function isPublicPath(pathname: string) {
   return PUBLIC_PATHS.some(
