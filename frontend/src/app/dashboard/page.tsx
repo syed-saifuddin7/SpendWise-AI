@@ -28,6 +28,8 @@ import { dueLabel } from "@/lib/recurring";
 
 import { AlertsCard } from "./alerts-card";
 import { AiInsightsCard } from "./ai-insights-card";
+import { DashboardCustomizer } from "./dashboard-customizer";
+import { DashboardSlot } from "./dashboard-slot";
 
 export default async function Page() {
   const data = await getDashboardData();
@@ -79,8 +81,12 @@ export default async function Page() {
       subtitle="Here's how your money is looking this month."
       user={{ name: data.user.name, email: data.user.email }}
     >
+      <div className="mb-3 flex justify-end">
+        <DashboardCustomizer />
+      </div>
+
       {/* Mobile-first shortcuts: the four actions people reach for most. */}
-      <div className="mb-4 grid grid-cols-2 gap-2 sm:hidden">
+      <div className="grid grid-cols-2 gap-2 sm:hidden">
         {(
           [
             ["Add expense", "/transactions?add=1&kind=expense", Plus],
@@ -106,7 +112,9 @@ export default async function Page() {
         ))}
       </div>
 
-      <div className="sw-stagger grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+      <div className="flex flex-col">
+        <DashboardSlot id="metrics">
+          <div className="sw-stagger grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         <Metric
           label="Total balance"
           value={formatMoney(data.totalBalance, data.currency)}
@@ -158,14 +166,18 @@ export default async function Page() {
           good={budgetAvailable ? data.budgetLeft >= 0 : false}
           icon={<TrendingDown size={17} />}
         />
-      </div>
+          </div>
+        </DashboardSlot>
 
-      <div className="mt-4 grid gap-4 xl:grid-cols-2">
-        <AlertsCard />
+        <DashboardSlot id="alerts">
+          <div className="grid gap-4 xl:grid-cols-2">
+            <AlertsCard />
         <AiInsightsCard data={data} />
-      </div>
+          </div>
+        </DashboardSlot>
 
-      <div className="sw-stagger mt-4 grid gap-4 xl:grid-cols-[1.6fr_1fr]">
+        <DashboardSlot id="charts">
+          <div className="sw-stagger grid gap-4 xl:grid-cols-[1.6fr_1fr]">
         <Section
           title="Daily Spending"
           action={<span className="text-xs sw-muted">{data.monthLabel}</span>}
@@ -204,8 +216,10 @@ export default async function Page() {
           </div>
         </Section>
       </div>
+        </DashboardSlot>
 
-      <div className="sw-stagger mt-4 grid gap-4 xl:grid-cols-2">
+        <DashboardSlot id="budget">
+          <div className="sw-stagger grid gap-4 xl:grid-cols-2">
         <Section
           title="Monthly Budget"
           action={
@@ -342,8 +356,10 @@ export default async function Page() {
           </div>
         </Section>
       </div>
+        </DashboardSlot>
 
-      <div className="sw-stagger mt-4 grid gap-4 xl:grid-cols-3">
+        <DashboardSlot id="recent">
+          <div className="sw-stagger grid gap-4 xl:grid-cols-3">
         <Section
           title="Recent Transactions"
           action={
@@ -496,8 +512,10 @@ export default async function Page() {
           )}
         </Section>
       </div>
+        </DashboardSlot>
 
-      <div className="sw-stagger mt-4">
+        <DashboardSlot id="goals">
+          <div className="sw-stagger">
         <Section
           title="Savings Goals"
           action={
@@ -569,6 +587,8 @@ export default async function Page() {
             </p>
           )}
         </Section>
+          </div>
+        </DashboardSlot>
       </div>
     </Shell>
   );

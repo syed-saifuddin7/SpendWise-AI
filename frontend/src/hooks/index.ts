@@ -1,3 +1,4 @@
+export { useDashboardLayout } from "./use-dashboard-layout";
 export { useEscapeKey, useModalDialog } from "./use-modal-dialog";
 export {
   useNotificationPreferences,
