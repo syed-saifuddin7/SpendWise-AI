@@ -3,6 +3,8 @@ import {
   ArrowLeftRight,
   CalendarClock,
   Landmark,
+  Plus,
+  Search,
   Sparkles,
   Target,
   TrendingDown,
@@ -77,6 +79,33 @@ export default async function Page() {
       subtitle="Here's how your money is looking this month."
       user={{ name: data.user.name, email: data.user.email }}
     >
+      {/* Mobile-first shortcuts: the four actions people reach for most. */}
+      <div className="mb-4 grid grid-cols-2 gap-2 sm:hidden">
+        {(
+          [
+            ["Add expense", "/transactions?add=1&kind=expense", Plus],
+            ["Search", "/search", Search],
+            ["Add income", "/transactions?add=1&kind=income", ArrowDownRight],
+            ["Transfer", "/transactions?add=1&kind=transfer", ArrowLeftRight],
+          ] as const
+        ).map(([label, href, Icon]) => (
+          <Link
+            key={label}
+            href={href}
+            className="flex items-center gap-2 rounded-xl border px-3 py-3 text-sm font-semibold"
+            style={{ borderColor: "var(--line)", background: "var(--panel)" }}
+          >
+            <span
+              className="grid size-8 shrink-0 place-items-center rounded-lg"
+              style={{ background: "var(--brand-soft)", color: "var(--brand)" }}
+            >
+              <Icon size={16} />
+            </span>
+            {label}
+          </Link>
+        ))}
+      </div>
+
       <div className="sw-stagger grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         <Metric
           label="Total balance"

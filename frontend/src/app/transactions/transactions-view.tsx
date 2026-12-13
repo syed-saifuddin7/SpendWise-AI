@@ -114,6 +114,44 @@ function transactionSubtitle(transaction: LedgerTransaction) {
   return details.join(" · ");
 }
 
+function TransactionActions({
+  transaction,
+  data,
+}: {
+  transaction: LedgerTransaction;
+  data: TransactionsData;
+}) {
+  return (
+    <div className="flex items-center gap-1">
+      <Link
+        href={buildUrl(data, {
+          edit: String(transaction.id),
+          add: null,
+        })}
+        scroll={false}
+        aria-label={`Edit ${transaction.name}`}
+        title="Edit transaction"
+        className="grid size-8 place-items-center rounded-lg transition hover:bg-black/5 dark:hover:bg-white/10"
+      >
+        <Pencil size={15} />
+      </Link>
+
+      <ConfirmSubmitForm
+        action={deleteTransaction}
+        fields={{
+          id: transaction.id,
+          month: data.monthKey,
+        }}
+        label="Delete transaction"
+        icon={<Trash2 size={15} />}
+        title={`Delete "${transaction.name}"?`}
+        description="This cannot be undone. Your wallet balances will be updated."
+        confirmLabel="Delete transaction"
+      />
+    </div>
+  );
+}
+
 function TransactionAmount({
   transaction,
   currency,
@@ -488,49 +526,45 @@ export function TransactionsView({ data }: { data: TransactionsData }) {
                 {data.transactions.map((transaction) => (
                   <div
                     key={transaction.id}
-                    className="flex flex-wrap items-center gap-3 rounded-lg py-3.5 transition hover:bg-black/[0.025] dark:hover:bg-white/[0.03]"
+                    className="rounded-lg py-3.5 transition hover:bg-black/[0.025] dark:hover:bg-white/[0.03]"
                   >
-                    <TransactionIcon transaction={transaction} />
+                    <div className="flex items-start gap-3">
+                      <TransactionIcon transaction={transaction} />
 
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate font-semibold">
-                        {transaction.name}
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate font-semibold">
+                          {transaction.name}
+                        </div>
+                        <div className="truncate text-xs sw-muted">
+                          {transactionSubtitle(transaction)}
+                        </div>
                       </div>
-                      <div className="truncate text-xs sw-muted">
-                        {transactionSubtitle(transaction)}
+
+                      <div className="hidden sm:block">
+                        <TransactionAmount
+                          transaction={transaction}
+                          currency={data.currency}
+                        />
+                      </div>
+
+                      <div className="hidden sm:block">
+                        <TransactionActions
+                          transaction={transaction}
+                          data={data}
+                        />
                       </div>
                     </div>
 
-                    <TransactionAmount
-                      transaction={transaction}
-                      currency={data.currency}
-                    />
-
-                    <div className="flex items-center gap-1">
-                      <Link
-                        href={buildUrl(data, {
-                          edit: String(transaction.id),
-                          add: null,
-                        })}
-                        scroll={false}
-                        aria-label={`Edit ${transaction.name}`}
-                        title="Edit transaction"
-                        className="grid size-8 place-items-center rounded-lg transition hover:bg-black/5 dark:hover:bg-white/10"
-                      >
-                        <Pencil size={15} />
-                      </Link>
-
-                      <ConfirmSubmitForm
-                        action={deleteTransaction}
-                        fields={{
-                          id: transaction.id,
-                          month: data.monthKey,
-                        }}
-                        label="Delete transaction"
-                        icon={<Trash2 size={15} />}
-                        title={`Delete "${transaction.name}"?`}
-                        description="This cannot be undone. Your wallet balances will be updated."
-                        confirmLabel="Delete transaction"
+                    {/* Purpose-built mobile row: amount and actions get their
+                        own line so a long merchant name never squeezes them. */}
+                    <div className="mt-2 flex items-center justify-between gap-3 pl-[52px] sm:hidden">
+                      <TransactionAmount
+                        transaction={transaction}
+                        currency={data.currency}
+                      />
+                      <TransactionActions
+                        transaction={transaction}
+                        data={data}
                       />
                     </div>
                   </div>
