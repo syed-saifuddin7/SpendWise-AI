@@ -1,9 +1,11 @@
 import {
+  Archive,
   ArrowLeftRight,
   Bell,
   Bot,
   Database,
-  Download,
+  FileJson,
+  FileSpreadsheet,
   LogOut,
   Repeat2,
   ShieldCheck,
@@ -23,6 +25,44 @@ import { formatExpenseDate } from "@/lib/dates";
 
 import { NotificationPreferencesForm } from "./notification-preferences";
 import { AiForm, FinanceForm, ProfileForm, ThemePicker } from "./settings-forms";
+
+function ExportLink({
+  href,
+  label,
+  description,
+  badge,
+  icon,
+}: {
+  href: string;
+  label: string;
+  description: string;
+  badge: string;
+  icon: React.ReactNode;
+}) {
+  return (
+    <a
+      href={href}
+      className="flex items-start gap-2 rounded-xl border p-3 transition hover:-translate-y-0.5 hover:border-[var(--brand)] hover:text-[var(--brand)]"
+      style={{ borderColor: "var(--line)" }}
+    >
+      <span className="mt-0.5 shrink-0">{icon}</span>
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center justify-between gap-2">
+          <b className="text-sm">{label}</b>
+          <span
+            className="rounded-full px-1.5 py-0.5 text-[10px] font-bold"
+            style={{ background: "var(--bg)", color: "var(--muted)" }}
+          >
+            {badge}
+          </span>
+        </span>
+        <span className="mt-0.5 block text-[11px] leading-4 sw-muted">
+          {description}
+        </span>
+      </span>
+    </a>
+  );
+}
 
 function StatTile({
   label,
@@ -179,20 +219,33 @@ export function SettingsView({ data }: { data: SettingsData }) {
             />
           </div>
 
-          <a
-            href="/settings/export"
-            className="mt-4 flex items-center justify-between gap-3 rounded-xl border p-3 text-sm font-semibold transition hover:-translate-y-0.5 hover:border-[var(--brand)] hover:text-[var(--brand)]"
-            style={{ borderColor: "var(--line)" }}
-          >
-            <span className="flex items-center gap-2">
-              <Download size={16} />
-              Export my data
-            </span>
-            <span className="text-xs font-normal sw-muted">JSON</span>
-          </a>
+          <div className="mt-4 grid gap-2 sm:grid-cols-3">
+            <ExportLink
+              href="/settings/export?format=zip"
+              label="Full archive"
+              description="Every table as CSV plus a complete JSON snapshot."
+              badge="ZIP"
+              icon={<Archive size={16} />}
+            />
+            <ExportLink
+              href="/settings/export?format=json"
+              label="JSON snapshot"
+              description="All account data in one structured file."
+              badge="JSON"
+              icon={<FileJson size={16} />}
+            />
+            <ExportLink
+              href="/settings/export?format=csv"
+              label="Transactions"
+              description="A spreadsheet-ready ledger of every transaction."
+              badge="CSV"
+              icon={<FileSpreadsheet size={16} />}
+            />
+          </div>
           <p className="mt-1 text-xs sw-muted">
-            A user-scoped snapshot of transactions, wallets, budgets, category
-            budgets, categories, recurring plans and settings.
+            Exports are generated on demand and contain only your account&apos;s
+            rows. The ZIP includes transactions, wallets, goals, budgets,
+            categories, recurring plans, chat history and settings.
           </p>
 
           <div
