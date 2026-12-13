@@ -5,10 +5,13 @@ import { AlertTriangle, CheckCircle2 } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { Section } from "@/components/spendwise/ui";
+import { useNotificationPreferences } from "@/hooks";
 import type { SpendingAlert } from "@/lib/alerts";
+import { filterAlertsByPreferences } from "@/lib/notifications";
 
 export function AlertsCard() {
   const [alerts, setAlerts] = useState<SpendingAlert[] | null>(null);
+  const { prefs } = useNotificationPreferences();
 
   useEffect(() => {
     let active = true;
@@ -37,18 +40,20 @@ export function AlertsCard() {
         ? "var(--warn)"
         : "var(--brand)";
 
+  const visible = alerts ? filterAlertsByPreferences(alerts, prefs) : null;
+
   return (
     <Section
       title="Spending alerts"
       action={
         <span className="text-xs sw-muted">
-          {alerts ? `${alerts.length} active` : "Loading…"}
+          {visible ? `${visible.length} active` : "Loading…"}
         </span>
       }
     >
-      {alerts && alerts.length > 0 ? (
+      {visible && visible.length > 0 ? (
         <div className="space-y-2">
-          {alerts.slice(0, 4).map((alert) => (
+          {visible.slice(0, 4).map((alert) => (
             <Link
               key={alert.id}
               href={alert.href}
@@ -66,11 +71,24 @@ export function AlertsCard() {
       ) : (
         <div className="flex items-center gap-3 rounded-xl p-3" style={{ background: "var(--bg)" }}>
           <CheckCircle2 size={18} style={{ color: "var(--brand)" }} />
-          <p className="text-sm sw-muted">
-            {alerts === null
-              ? "Checking your budgets and bills…"
-              : "No alerts right now. Your budgets, bills and goals look calm."}
-          </p>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm sw-muted">
+              {alerts === null
+                ? "Checking your budgets and bills…"
+                : alerts.length > 0
+                  ? "Alerts are hidden by your notification preferences."
+                  : "No alerts right now. Your budgets, bills and goals look calm."}
+            </p>
+            {alerts !== null && alerts.length > 0 && (
+              <Link
+                href="/settings#notifications"
+                className="mt-1 inline-block text-xs font-semibold"
+                style={{ color: "var(--brand)" }}
+              >
+                Review notification preferences
+              </Link>
+            )}
+          </div>
         </div>
       )}
     </Section>

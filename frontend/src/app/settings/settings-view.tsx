@@ -1,5 +1,6 @@
 import {
   ArrowLeftRight,
+  Bell,
   Bot,
   Database,
   Download,
@@ -20,6 +21,7 @@ import { Section } from "@/components/spendwise/ui";
 import type { SettingsData } from "@/lib/data/settings";
 import { formatExpenseDate } from "@/lib/dates";
 
+import { NotificationPreferencesForm } from "./notification-preferences";
 import { AiForm, FinanceForm, ProfileForm, ThemePicker } from "./settings-forms";
 
 function StatTile({
@@ -140,6 +142,15 @@ export function SettingsView({ data }: { data: SettingsData }) {
             </p>
           </div>
         </Section>
+
+        <div id="notifications" className="scroll-mt-24">
+          <Section
+            title="Notifications"
+            action={<Bell size={17} className="sw-muted" />}
+          >
+            <NotificationPreferencesForm />
+          </Section>
+        </div>
 
         <Section
           title="Data & account"
