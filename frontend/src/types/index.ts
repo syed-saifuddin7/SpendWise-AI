@@ -7,7 +7,13 @@ export type TransactionRecord = {
   user_id: string;
   type: TransactionType;
   name: string;
+  /** Normalised to the account's display currency. */
   amount: number | string;
+  /** What the user typed, in `original_currency`. */
+  original_amount?: number | string | null;
+  original_currency?: string | null;
+  /** Display-currency units per one original-currency unit. */
+  fx_rate?: number | string | null;
   category: string;
   category_id?: number | null;
   description?: string | null;

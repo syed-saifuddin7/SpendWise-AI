@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { categoryFitsKind } from "@/lib/categories";
+import { getDisplayCurrency } from "@/lib/currency-server";
 import { isValidDateKey } from "@/lib/dates";
 import {
   makeImportFingerprint,
@@ -53,6 +54,8 @@ export async function importTransactions(
   if (authError || !user) {
     return { ok: false, error: "Your session expired. Please sign in again." };
   }
+
+  const displayCurrency = await getDisplayCurrency(supabase, user.id);
 
   const [categoriesResult, walletsResult, existingResult] = await Promise.all([
     supabase.from("categories").select("id,name,kind").eq("user_id", user.id),
@@ -158,6 +161,9 @@ export async function importTransactions(
       type: "expense",
       name: name.slice(0, 120),
       amount: Math.round(amount * 100) / 100,
+      original_amount: Math.round(amount * 100) / 100,
+      original_currency: displayCurrency,
+      fx_rate: 1,
       category: String(category.name),
       category_id: Number(category.id),
       description: String(row.description ?? `Imported row ${row.rowNumber}`).slice(0, 500),

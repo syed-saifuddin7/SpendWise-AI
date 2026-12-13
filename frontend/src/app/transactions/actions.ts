@@ -4,7 +4,10 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { TRANSFER_CATEGORY_NAME } from "@/lib/categories";
+import { roundMoney } from "@/lib/currency";
+import { getDisplayCurrency } from "@/lib/currency-server";
 import { isValidDateKey, monthKeyOf } from "@/lib/dates";
+import { isSupportedCurrency } from "@/lib/settings";
 import { createClient } from "@/lib/supabase/server";
 import { isTransactionType, type TransactionType } from "@/types";
 
@@ -163,6 +166,48 @@ export async function saveTransaction(
   const categoryName =
     type === "transfer" ? TRANSFER_CATEGORY_NAME : category;
 
+  const displayCurrency = await getDisplayCurrency(supabase, user.id);
+  const requestedCurrency = readText(formData, "original_currency").toUpperCase();
+
+  if (requestedCurrency && !isSupportedCurrency(requestedCurrency)) {
+    return { error: "Choose a valid currency." };
+  }
+
+  const entryCurrency =
+    type === "transfer"
+      ? displayCurrency
+      : isSupportedCurrency(requestedCurrency)
+        ? requestedCurrency
+        : displayCurrency;
+
+  let fxRate = 1;
+
+  if (entryCurrency !== displayCurrency) {
+    const parsedRate = Number(readText(formData, "fx_rate").replace(/,/g, ""));
+
+    if (!Number.isFinite(parsedRate) || parsedRate <= 0) {
+      return { error: "Enter the exchange rate used for this transaction." };
+    }
+
+    if (parsedRate > 1_000_000) {
+      return { error: "That exchange rate looks too large." };
+    }
+
+    fxRate = parsedRate;
+  }
+
+  // `amount` is normalised to the display currency so every existing total,
+  // budget and chart keeps working without knowing about exchange rates.
+  const baseAmount = roundMoney(amount * fxRate);
+
+  if (!Number.isFinite(baseAmount) || baseAmount <= 0) {
+    return { error: "Enter an amount greater than 0." };
+  }
+
+  if (baseAmount > 1_000_000_000) {
+    return { error: "That amount looks too large. Enter a smaller value." };
+  }
+
   let categoryId: number | null = null;
 
   if (type !== "transfer") {
@@ -184,7 +229,10 @@ export async function saveTransaction(
   const record = {
     type,
     name,
-    amount,
+    amount: baseAmount,
+    original_amount: roundMoney(amount),
+    original_currency: entryCurrency,
+    fx_rate: fxRate,
     category: categoryName,
     category_id: categoryId,
     description,

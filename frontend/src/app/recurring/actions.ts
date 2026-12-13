@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { isValidDateKey, todayKey } from "@/lib/dates";
+import { getDisplayCurrency } from "@/lib/currency-server";
 import {
   isRecurringFrequency,
   isRecurringType,
@@ -320,6 +321,7 @@ export async function processDueRecurring() {
     redirect("/login?next=%2Frecurring");
   }
 
+  const displayCurrency = await getDisplayCurrency(supabase, user.id);
   const today = todayKey();
 
   const { data: dueItems, error: dueError } = await supabase
@@ -387,6 +389,9 @@ export async function processDueRecurring() {
           type: isRecurringType(String(item.type)) ? String(item.type) : "expense",
           name: item.name,
           amount: item.amount,
+          original_amount: item.amount,
+          original_currency: displayCurrency,
+          fx_rate: 1,
           category: item.category,
           category_id: item.category_id ?? null,
           description: item.description ?? "",

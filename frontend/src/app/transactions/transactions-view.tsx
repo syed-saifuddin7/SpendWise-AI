@@ -20,6 +20,7 @@ import { useState, useTransition } from "react";
 import { ConfirmSubmitForm } from "@/components/spendwise/confirm-dialog";
 import { Metric, Section } from "@/components/spendwise/ui";
 import { categoryEmoji } from "@/lib/categories";
+import { foreignAmountOf } from "@/lib/currency";
 import type {
   LedgerTransaction,
   TransactionsData,
@@ -160,11 +161,20 @@ function TransactionAmount({
   currency: string;
 }) {
   const amount = formatMoney(Number(transaction.amount) || 0, currency);
+  const foreign = foreignAmountOf(transaction, currency);
+  const shown = foreign
+    ? formatMoney(foreign.amount, foreign.currency)
+    : amount;
 
   if (transaction.type === "income") {
     return (
       <div className="text-right font-bold" style={{ color: "var(--brand)" }}>
-        +{amount}
+        <div>+{shown}</div>
+        {foreign && (
+          <div className="text-[10px] font-medium sw-muted">
+            ≈ {amount}
+          </div>
+        )}
       </div>
     );
   }
@@ -180,7 +190,14 @@ function TransactionAmount({
     );
   }
 
-  return <div className="text-right font-bold">−{amount}</div>;
+  return (
+    <div className="text-right font-bold">
+      <div>−{shown}</div>
+      {foreign && (
+        <div className="text-[10px] font-medium sw-muted">≈ {amount}</div>
+      )}
+    </div>
+  );
 }
 
 export function TransactionsView({ data }: { data: TransactionsData }) {

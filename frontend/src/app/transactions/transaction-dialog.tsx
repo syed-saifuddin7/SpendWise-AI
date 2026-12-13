@@ -8,14 +8,17 @@ import {
   X,
 } from "lucide-react";
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { useEffect, useActionState, useState } from "react";
 
 import type {
   LedgerTransaction,
   TransactionCategory,
   TransactionWallet,
 } from "@/lib/data/transactions";
+import { roundMoney } from "@/lib/currency";
 import { todayKey } from "@/lib/dates";
+import { formatMoney } from "@/lib/finance";
+import { isSupportedCurrency, SUPPORTED_CURRENCIES } from "@/lib/settings";
 import type { TransactionType } from "@/types";
 import { walletMeta } from "@/lib/wallets";
 
@@ -113,8 +116,52 @@ export function TransactionDialog({
 
   const [type, setType] = useState<TransactionType>(startingType);
   const [name, setName] = useState(transaction?.name ?? "");
+  const displayCurrency = currency.toUpperCase();
+  const storedRate = Number(transaction?.fx_rate ?? 1);
+  const storedForeign =
+    Boolean(transaction) &&
+    storedRate !== 1 &&
+    isSupportedCurrency(transaction?.original_currency);
+
+  function walletCurrencyOf(id: string) {
+    const wallet = wallets.find((item) => String(item.id) === id);
+    return wallet && isSupportedCurrency(wallet.currency)
+      ? wallet.currency.toUpperCase()
+      : null;
+  }
+
   const [amount, setAmount] = useState(
-    transaction ? String(Number(transaction.amount)) : "",
+    transaction
+      ? String(
+          Number(
+            storedForeign
+              ? (transaction.original_amount ?? transaction.amount)
+              : transaction.amount,
+          ),
+        )
+      : "",
+  );
+  const [entryCurrency, setEntryCurrency] = useState(
+    storedForeign && transaction?.original_currency
+      ? transaction.original_currency.toUpperCase()
+      : transaction
+        ? displayCurrency
+        : (walletCurrencyOf(startingWallet) ?? displayCurrency),
+  );
+  const [rateEntry, setRateEntry] = useState<{
+    currency: string;
+    value: string;
+    note: string;
+    status: "ready" | "error";
+  } | null>(
+    storedForeign && transaction?.original_currency
+      ? {
+          currency: transaction.original_currency.toUpperCase(),
+          value: String(Number(transaction.fx_rate)),
+          note: "Saved rate for this transaction. Change it if your bank used a different one.",
+          status: "ready",
+        }
+      : null,
   );
   const [date, setDate] = useState(
     transaction?.date?.slice(0, 10) ?? todayKey(),
@@ -136,6 +183,78 @@ export function TransactionDialog({
   const isEditing = Boolean(transaction);
   const isTransfer = type === "transfer";
   const canTransfer = wallets.length >= 2;
+  const isForeign = !isTransfer && entryCurrency !== displayCurrency;
+
+  useEffect(() => {
+    if (!isForeign) return;
+
+    // A rate already tied to this currency (a saved edit or one the user typed)
+    // wins over the live feed, so an existing transaction's rate is never
+    // silently rewritten by today's market.
+    if (rateEntry && rateEntry.currency === entryCurrency) return;
+
+    const controller = new AbortController();
+    const target = entryCurrency;
+
+    fetch(`/api/currency-rates?base=${encodeURIComponent(target)}`, {
+      cache: "no-store",
+      signal: controller.signal,
+    })
+      .then((response) =>
+        response.ok
+          ? response.json()
+          : Promise.reject(new Error(String(response.status))),
+      )
+      .then((payload) => {
+        if (controller.signal.aborted) return;
+
+        const value = Number(payload?.rates?.[displayCurrency]);
+
+        if (!Number.isFinite(value) || value <= 0) {
+          setRateEntry({
+            currency: target,
+            value: "",
+            note: "Could not fetch a rate. Enter it manually.",
+            status: "error",
+          });
+          return;
+        }
+
+        const date =
+          typeof payload?.date === "string" ? payload.date.slice(0, 16) : "";
+        const note =
+          payload?.source === "fallback"
+            ? "Offline fallback rate - adjust if needed."
+            : `Today's rate${date ? ` (${date} UTC)` : ""}. Edit it if your bank used a different rate.`;
+
+        setRateEntry({
+          currency: target,
+          value: String(Math.round(value * 1_000_000) / 1_000_000),
+          note,
+          status: "ready",
+        });
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        setRateEntry({
+          currency: target,
+          value: "",
+          note: "Could not fetch a rate. Enter it manually.",
+          status: "error",
+        });
+      });
+
+    return () => controller.abort();
+  }, [entryCurrency, displayCurrency, isForeign, rateEntry]);
+
+  const activeRate =
+    rateEntry && rateEntry.currency === entryCurrency ? rateEntry : null;
+  const ratePending = isForeign && !activeRate;
+  const rateValue = Number(activeRate?.value ?? "");
+  const convertedPreview =
+    isForeign && Number(amount) > 0 && rateValue > 0
+      ? roundMoney(Number(amount) * rateValue)
+      : null;
 
   const categoryOptions = (() => {
     // Transfers aren't categorised by kind, and the category the user already
@@ -175,6 +294,36 @@ export function TransactionDialog({
         (wallet) => String(wallet.id) !== value,
       );
       setTransferWalletId(replacement ? String(replacement.id) : "");
+    }
+  }
+
+  function changeCurrency(value: string) {
+    setEntryCurrency(value);
+
+    if (
+      storedForeign &&
+      transaction?.original_currency?.toUpperCase() === value
+    ) {
+      setRateEntry({
+        currency: value,
+        value: String(Number(transaction.fx_rate)),
+        note: "Saved rate for this transaction. Change it if your bank used a different one.",
+        status: "ready",
+      });
+    } else {
+      // A different currency needs a fresh rate; never reuse the old one.
+      setRateEntry(null);
+    }
+  }
+
+  function changeWallet(value: string) {
+    setWalletId(value);
+
+    // A new entry follows the wallet's own currency; editing keeps whatever the
+    // saved row was recorded in so historical amounts are not reinterpreted.
+    if (!transaction) {
+      const walletCurrency = walletCurrencyOf(value);
+      if (walletCurrency) changeCurrency(walletCurrency);
     }
   }
 
@@ -269,7 +418,7 @@ export function TransactionDialog({
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label htmlFor="transaction-amount" className="text-sm font-medium">
-                Amount ({currency})
+                Amount ({isTransfer ? displayCurrency : entryCurrency})
               </label>
               <input
                 id="transaction-amount"
@@ -303,6 +452,109 @@ export function TransactionDialog({
               />
             </div>
           </div>
+
+          {!isTransfer && (
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label
+                  htmlFor="transaction-currency"
+                  className="text-sm font-medium"
+                >
+                  Currency
+                </label>
+                <select
+                  id="transaction-currency"
+                  name="original_currency"
+                  value={entryCurrency}
+                  onChange={(event) => changeCurrency(event.target.value)}
+                  className="mt-2 w-full rounded-xl border bg-transparent p-3 text-sm outline-none focus:border-[var(--brand)]"
+                  style={{ borderColor: "var(--line)" }}
+                >
+                  {SUPPORTED_CURRENCIES.map((option) => (
+                    <option key={option.code} value={option.code}>
+                      {option.code} - {option.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {isForeign ? (
+                <div>
+                  <label
+                    htmlFor="transaction-rate"
+                    className="text-sm font-medium"
+                  >
+                    Rate (1 {entryCurrency} = ? {displayCurrency})
+                  </label>
+                  <input
+                    id="transaction-rate"
+                    name="fx_rate"
+                    type="number"
+                    inputMode="decimal"
+                    min="0.000001"
+                    step="any"
+                    required
+                    value={activeRate?.value ?? ""}
+                    onChange={(event) =>
+                      setRateEntry({
+                        currency: entryCurrency,
+                        value: event.target.value,
+                        note: activeRate?.note ?? "",
+                        status: "ready",
+                      })
+                    }
+                    placeholder="0.00"
+                    className="mt-2 w-full rounded-xl border bg-transparent p-3 text-sm outline-none focus:border-[var(--brand)]"
+                    style={{ borderColor: "var(--line)" }}
+                  />
+                  <p
+                    className="mt-1 text-[11px] leading-4 sw-muted"
+                    aria-live="polite"
+                  >
+                    {ratePending
+                      ? "Fetching today's rate..."
+                      : (activeRate?.note ?? "")}
+                  </p>
+                </div>
+              ) : (
+                <input type="hidden" name="fx_rate" value="1" />
+              )}
+            </div>
+          )}
+
+          {isTransfer && (
+            <>
+              <input
+                type="hidden"
+                name="original_currency"
+                value={displayCurrency}
+              />
+              <input type="hidden" name="fx_rate" value="1" />
+            </>
+          )}
+
+          {isForeign && (
+            <div
+              className="rounded-xl px-3 py-2 text-xs leading-5"
+              style={{ background: "var(--bg)" }}
+              aria-live="polite"
+            >
+              {ratePending ? (
+                "Converting to your display currency..."
+              ) : convertedPreview !== null ? (
+                <>
+                  ≈ <b>{formatMoney(convertedPreview, displayCurrency)}</b>{" "}
+                  will be recorded as the {displayCurrency} amount. Totals,
+                  budgets and reports use the converted value.
+                </>
+              ) : (
+                <>
+                  Enter a rate to see the {displayCurrency} amount. Totals,
+                  budgets and reports use the converted value.
+                </>
+              )}
+            </div>
+          )}
 
           {isTransfer ? (
             <div className="grid gap-4 sm:grid-cols-2">
@@ -392,7 +644,7 @@ export function TransactionDialog({
                   id="transaction-wallet"
                   name="wallet_id"
                   value={walletId}
-                  onChange={(event) => setWalletId(event.target.value)}
+                  onChange={(event) => changeWallet(event.target.value)}
                   className="mt-2 w-full rounded-xl border bg-transparent p-3 text-sm outline-none focus:border-[var(--brand)]"
                   style={{ borderColor: "var(--line)" }}
                 >

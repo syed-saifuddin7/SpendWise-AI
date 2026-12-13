@@ -7,6 +7,7 @@ import {
   isBuiltInCategoryName,
 } from "@/lib/categories";
 import { isValidDateKey } from "@/lib/dates";
+import { getDisplayCurrency } from "@/lib/currency-server";
 
 export type CapturedTransactionInput = {
   type: "expense" | "income";
@@ -234,6 +235,9 @@ export async function captureTransaction(
     type: input.type,
     name,
     amount,
+    original_amount: amount,
+    original_currency: await getDisplayCurrency(supabase, userId),
+    fx_rate: 1,
     category: resolvedName,
     category_id: categoryId,
     description,

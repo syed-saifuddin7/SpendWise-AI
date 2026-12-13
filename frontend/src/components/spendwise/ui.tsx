@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 
 import { categoryEmoji } from "@/lib/categories";
+import { foreignAmountOf } from "@/lib/currency";
 import { formatMoney } from "@/lib/finance";
 import type { TransactionType } from "@/types";
 
@@ -164,6 +165,9 @@ export function TransactionRows({
       {transactions.map((transaction) => {
         const type = transaction.type ?? "expense";
         const amount = Number(transaction.amount) || 0;
+        const foreign = foreignAmountOf(transaction, currency);
+        const shownAmount = foreign ? foreign.amount : amount;
+        const shownCurrency = foreign ? foreign.currency : currency;
 
         return (
           <div key={transaction.id} className="flex items-center gap-3 py-3.5">
@@ -185,7 +189,7 @@ export function TransactionRows({
               </div>
             </div>
             <div
-              className="flex items-center gap-1 text-right font-bold"
+              className="text-right font-bold"
               style={
                 type === "income"
                   ? { color: "var(--brand)" }
@@ -194,16 +198,23 @@ export function TransactionRows({
                     : undefined
               }
             >
-              {type === "income" ? (
-                <ArrowDownRight size={14} />
-              ) : type === "expense" ? (
-                <ArrowUpRight size={14} />
-              ) : null}
-              {type === "income"
-                ? `+${formatMoney(amount, currency)}`
-                : type === "expense"
-                  ? `−${formatMoney(amount, currency)}`
-                  : formatMoney(amount, currency)}
+              <div className="flex items-center justify-end gap-1">
+                {type === "income" ? (
+                  <ArrowDownRight size={14} />
+                ) : type === "expense" ? (
+                  <ArrowUpRight size={14} />
+                ) : null}
+                {type === "income"
+                  ? `+${formatMoney(shownAmount, shownCurrency)}`
+                  : type === "expense"
+                    ? `−${formatMoney(shownAmount, shownCurrency)}`
+                    : formatMoney(shownAmount, shownCurrency)}
+              </div>
+              {foreign && (
+                <div className="text-[10px] font-medium sw-muted">
+                  ≈ {formatMoney(amount, currency)}
+                </div>
+              )}
             </div>
           </div>
         );

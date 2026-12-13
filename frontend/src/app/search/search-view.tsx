@@ -16,6 +16,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore, useTransition } from "react";
 
 import { categoryEmoji } from "@/lib/categories";
+import { foreignAmountOf } from "@/lib/currency";
 import type { SearchData } from "@/lib/data/search";
 import { formatExpenseDate } from "@/lib/dates";
 import { formatMoney } from "@/lib/finance";
@@ -107,6 +108,7 @@ function ResultRow({
   subtitle,
   href,
   meta,
+  submeta,
   metaColor,
 }: {
   icon: React.ReactNode;
@@ -114,6 +116,7 @@ function ResultRow({
   subtitle: string;
   href: string;
   meta?: string;
+  submeta?: string;
   metaColor?: string;
 }) {
   return (
@@ -132,11 +135,18 @@ function ResultRow({
         <span className="block truncate text-xs sw-muted">{subtitle}</span>
       </span>
       {meta && (
-        <span
-          className="shrink-0 text-sm font-semibold"
-          style={{ color: metaColor }}
-        >
-          {meta}
+        <span className="shrink-0 text-right">
+          <span
+            className="block text-sm font-semibold"
+            style={{ color: metaColor }}
+          >
+            {meta}
+          </span>
+          {submeta && (
+            <span className="block text-[10px] font-medium sw-muted">
+              {submeta}
+            </span>
+          )}
         </span>
       )}
       <ChevronRight size={15} className="shrink-0 sw-muted" />
@@ -175,32 +185,42 @@ export function SearchView({ data }: { data: SearchData }) {
     {
       key: "transactions",
       title: "Transactions",
-      rows: groups.transactions.map((transaction) => ({
-        key: `txn:${transaction.id}`,
-        icon:
-          transaction.type === "income" ? (
-            <ArrowLeftRight size={16} style={{ color: "var(--brand)" }} />
-          ) : (
-            <ArrowLeftRight size={16} />
-          ),
-        title: transaction.name,
-        subtitle: [
-          transaction.category,
-          formatExpenseDate(transaction.date),
-          transaction.walletName,
-        ]
-          .filter(Boolean)
-          .join(" · "),
-        href: `/transactions?month=${transaction.date.slice(0, 7)}&edit=${transaction.id}`,
-        meta:
-          transaction.type === "income"
-            ? `+${formatMoney(transaction.amount, data.currency)}`
-            : transaction.type === "transfer"
-              ? formatMoney(transaction.amount, data.currency)
-              : `−${formatMoney(transaction.amount, data.currency)}`,
-        metaColor:
-          transaction.type === "income" ? "var(--brand)" : undefined,
-      })),
+      rows: groups.transactions.map((transaction) => {
+        const foreign = foreignAmountOf(transaction, data.currency);
+        const shown = foreign
+          ? formatMoney(foreign.amount, foreign.currency)
+          : formatMoney(Number(transaction.amount) || 0, data.currency);
+
+        return {
+          key: `txn:${transaction.id}`,
+          icon:
+            transaction.type === "income" ? (
+              <ArrowLeftRight size={16} style={{ color: "var(--brand)" }} />
+            ) : (
+              <ArrowLeftRight size={16} />
+            ),
+          title: transaction.name,
+          subtitle: [
+            transaction.category,
+            formatExpenseDate(transaction.date),
+            transaction.walletName,
+          ]
+            .filter(Boolean)
+            .join(" · "),
+          href: `/transactions?month=${transaction.date.slice(0, 7)}&edit=${transaction.id}`,
+          meta:
+            transaction.type === "income"
+              ? `+${shown}`
+              : transaction.type === "transfer"
+                ? shown
+                : `−${shown}`,
+          submeta: foreign
+            ? `≈ ${formatMoney(Number(transaction.amount) || 0, data.currency)}`
+            : undefined,
+          metaColor:
+            transaction.type === "income" ? "var(--brand)" : undefined,
+        };
+      }),
     },
     {
       key: "wallets",
