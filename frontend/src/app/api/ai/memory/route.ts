@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 
 import { addMemory, deleteMemory, listMemory } from "@/lib/ai/memory";
+import { readJsonBody } from "@/lib/http/read-json";
+import { rateLimit } from "@/lib/http/rate-limit";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -36,14 +38,23 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Authentication required." }, { status: 401 });
   }
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid request." }, { status: 400 });
+  const limit = rateLimit(`ai-memory:user:${user.id}`, 30, 60_000);
+  if (!limit.ok) {
+    return NextResponse.json(
+      { ok: false, error: "Too many requests. Please wait a moment." },
+      {
+        status: 429,
+        headers: { "Retry-After": String(limit.retryAfterSeconds) },
+      },
+    );
   }
 
-  const record = body as { content?: unknown; kind?: unknown };
+  const parsed = await readJsonBody(request);
+  if (!parsed.ok) {
+    return NextResponse.json({ error: parsed.error }, { status: parsed.status });
+  }
+
+  const record = parsed.body as { content?: unknown; kind?: unknown };
 
   try {
     const result = await addMemory(user.id, {

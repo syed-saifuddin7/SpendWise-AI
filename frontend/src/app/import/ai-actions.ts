@@ -31,6 +31,7 @@ export type ExtractStatementResult =
 
 const MIME_BY_EXTENSION: Record<string, string> = {
   jpg: "image/jpeg",
+  jpeg: "image/jpeg",
   png: "image/png",
   webp: "image/webp",
   pdf: "application/pdf",
@@ -40,16 +41,76 @@ const MAX_BYTES = 10 * 1024 * 1024;
 const MAX_STATEMENT_ROWS = 200;
 
 type OwnedFileResult =
-  | { ok: true; blob: Blob; mimeType: string }
+  | { ok: true; bytes: Uint8Array; mimeType: string }
   | { ok: false; error: string };
+
+function startsWith(
+  bytes: Uint8Array,
+  signature: number[],
+  offset = 0,
+): boolean {
+  if (bytes.length < offset + signature.length) return false;
+  return signature.every((value, index) => bytes[offset + index] === value);
+}
+
+function isPdf(bytes: Uint8Array) {
+  const limit = Math.min(bytes.length, 1024);
+  for (let index = 0; index + 5 <= limit; index += 1) {
+    if (
+      bytes[index] === 0x25 &&
+      bytes[index + 1] === 0x50 &&
+      bytes[index + 2] === 0x44 &&
+      bytes[index + 3] === 0x46 &&
+      bytes[index + 4] === 0x2d
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Confirms the stored bytes really match the claimed extension. The storage
+ * bucket checks declared MIME types, not content, so a renamed executable or
+ * HTML file could otherwise reach the vision model.
+ */
+function signatureMatches(extension: string, bytes: Uint8Array) {
+  switch (extension) {
+    case "jpg":
+    case "jpeg":
+      return startsWith(bytes, [0xff, 0xd8, 0xff]);
+    case "png":
+      return startsWith(bytes, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    case "webp":
+      return (
+        startsWith(bytes, [0x52, 0x49, 0x46, 0x46]) &&
+        startsWith(bytes, [0x57, 0x45, 0x42, 0x50], 8)
+      );
+    case "pdf":
+      return isPdf(bytes);
+    default:
+      return false;
+  }
+}
 
 async function readOwnFile(
   supabase: Awaited<ReturnType<typeof createClient>>,
   userId: string,
   path: string,
 ): Promise<OwnedFileResult> {
-  if (typeof path !== "string" || !path.startsWith(`${userId}/`)) {
+  if (
+    typeof path !== "string" ||
+    !path.startsWith(`${userId}/`) ||
+    path.includes("..") ||
+    path.includes("\\")
+  ) {
     return { ok: false, error: "That receipt could not be found." };
+  }
+
+  const extension = path.split(".").pop()?.toLowerCase() ?? "";
+  const mimeType = MIME_BY_EXTENSION[extension];
+  if (!mimeType) {
+    return { ok: false, error: "That receipt format cannot be scanned." };
   }
 
   const { data, error } = await supabase.storage.from("receipts").download(path);
@@ -61,13 +122,17 @@ async function readOwnFile(
     return { ok: false, error: "That receipt is too large to scan." };
   }
 
-  const extension = path.split(".").pop()?.toLowerCase() ?? "";
-  const mimeType = MIME_BY_EXTENSION[extension] ?? data.type;
-  if (!mimeType) {
-    return { ok: false, error: "That receipt format cannot be scanned." };
+  const bytes = new Uint8Array(await data.arrayBuffer());
+
+  if (bytes.byteLength > MAX_BYTES) {
+    return { ok: false, error: "That receipt is too large to scan." };
   }
 
-  return { ok: true, blob: data, mimeType };
+  if (!signatureMatches(extension, bytes)) {
+    return { ok: false, error: "That file does not look like a valid receipt." };
+  }
+
+  return { ok: true, bytes, mimeType };
 }
 
 function readText(value: unknown, max: number) {
@@ -130,7 +195,7 @@ export async function extractReceipt(
   try {
     parsed = await callGeminiJson(prompt, {
       mimeType: file.mimeType,
-      bytes: new Uint8Array(await file.blob.arrayBuffer()),
+      bytes: file.bytes,
     });
   } catch (error) {
     return { ok: false, error: friendlyAiError(error) };
@@ -235,7 +300,7 @@ export async function extractStatement(
   try {
     parsed = await callGeminiJson(prompt, {
       mimeType: "application/pdf",
-      bytes: new Uint8Array(await file.blob.arrayBuffer()),
+      bytes: file.bytes,
     });
   } catch (error) {
     return { ok: false, error: friendlyAiError(error) };
