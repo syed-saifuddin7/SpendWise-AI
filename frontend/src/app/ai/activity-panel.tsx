@@ -9,12 +9,15 @@ import type { AiActivityEntry, AiActivityStatus } from "@/lib/ai/types";
 function when(iso: string) {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";
-  return new Intl.DateTimeFormat("en-GB", {
+  // Pin the zone so server-rendered text matches the client and hydration
+  // stays clean regardless of the user's timezone.
+  return `${new Intl.DateTimeFormat("en-GB", {
     day: "numeric",
     month: "short",
     hour: "2-digit",
     minute: "2-digit",
-  }).format(date);
+    timeZone: "UTC",
+  }).format(date)} UTC`;
 }
 
 function statusTone(status: AiActivityStatus) {
