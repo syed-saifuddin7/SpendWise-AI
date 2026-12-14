@@ -144,15 +144,17 @@ Phase 30.10–30.12 were built in GitHub Actions because this environment has no
 - ✅ 31.2 Direct cross-user attacks — User A / User B suite passed 80/80, including cross-account FK probes
 - ⬜ 31.3 AI security / prompt injection tests
 - ⬜ 31.4 Upload security (size, MIME, malicious content)
-- 🟨 31.5 Secret audit — `.env.local` gitignored; no formal sweep done
+- ✅ 31.5 Secret audit — `.env.local` is gitignored (`frontend/.gitignore: .env*`) and was never committed; the only tracked env file is `.env.example` with placeholders. A full-history sweep found no `service_role`, Google `AIza…` key, JWT literal, `sb_secret_` or `sbp_` strings, and only `.env.example` was ever added. `GEMINI_API_KEY` is read solely in `lib/ai/gemini.ts`, which imports `"server-only"`; no client component imports it. The single workflow (`native.yml`) uses no repo secrets. Manual check still required: confirm the Vercel project env holds only `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` and the server-only `GEMINI_API_KEY` — no service-role key
 - ⬜ 31.6 v1 → v2 migration rehearsal
 - ⬜ 31.7 Data validation (row counts, totals, zero silent loss)
 - ⬜ 31.8 Cross-device testing
 - 🟨 31.9 Browser testing — Playwright/Chrome only; no Edge/Firefox/Safari/manual phone pass
-- ⬜ 31.10 Offline/sync testing
+- ⬜ 31.10 Offline/sync testing — within the agreed capture-only scope: queue create/replay/conflict/backoff, stale cached reads, and explicit online-only behaviour for edits/deletes/transfers/imports/AI
 - ⬜ 31.11 Performance testing
 - 🟨 31.12 Failure testing — ad-hoc server-drop handling; no systematic failure simulation
 - 🟨 31.13 Complete regression — current local harness: 8 suites, 336/336 passing; grows with each new phase
+
+31.5 is complete: the repo and its full history are free of service-role, Gemini and JWT secrets, `.env.local` is ignored and was never committed, and the server-only guards keep `GEMINI_API_KEY` out of client bundles. The one remaining action is a manual check of the Vercel environment variables. Offline is fixed at capture-only for v2.0, so 31.10 will test the queue and the online-only boundaries rather than offline edit/delete. 31.6/31.7 (migration rehearsal and data validation) still need the v1 dataset and will be scheduled with Syed.
 
 ## Phase 32 — Release ⬜
 
