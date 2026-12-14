@@ -7,5 +7,5 @@ import com.google.androidbrowserhelper.trusted.LauncherActivity;
  * verifies this app through /.well-known/assetlinks.json before hiding the
  * browser toolbar.
  */
-public class LauncherActivity extends LauncherActivity {
+public class SpendWiseLauncherActivity extends LauncherActivity {
 }

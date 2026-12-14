@@ -11,7 +11,7 @@
         android:theme="@style/Theme.SpendWise">
 
         <activity
-            android:name=".LauncherActivity"
+            android:name=".SpendWiseLauncherActivity"
             android:exported="true"
             android:theme="@style/Theme.SpendWise">
             <intent-filter>

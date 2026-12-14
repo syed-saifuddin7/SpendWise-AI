@@ -47,9 +47,21 @@ jobs:
         if: failure()
         run: |
           if [ -f "$RUNNER_TEMP/gradle.log" ]; then
-            { grep -E "What went wrong|FAILURE:|Could not|error:|Caused by:|^> " "$RUNNER_TEMP/gradle.log" || true; } \
-              | head -40 \
-              | while IFS= read -r line; do echo "::error title=Gradle::$line"; done
+            section="$(sed -n '/What went wrong/,$p' "$RUNNER_TEMP/gradle.log")"
+            if [ -z "$section" ]; then
+              section="$(tail -40 "$RUNNER_TEMP/gradle.log")"
+            fi
+            {
+              echo "### Gradle failure"
+              echo '```text'
+              printf '%s\n' "$section" | head -80
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            msg="$(printf '%s\n' "$section" | head -25)"
+            msg="${msg//'%'/'%25'}"
+            msg="${msg//$'\r'/}"
+            msg="${msg//$'\n'/'%0A'}"
+            echo "::error title=Gradle failure::$msg"
           fi
 
       - name: Upload APK
