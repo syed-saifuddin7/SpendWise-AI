@@ -39,7 +39,18 @@ jobs:
           gradle-version: "8.7"
 
       - name: Build release APK
-        run: gradle -p android assembleRelease --no-daemon
+        run: |
+          set -o pipefail
+          gradle -p android assembleRelease --no-daemon --stacktrace --console=plain 2>&1 | tee "$RUNNER_TEMP/gradle.log"
+
+      - name: Report Gradle failure
+        if: failure()
+        run: |
+          if [ -f "$RUNNER_TEMP/gradle.log" ]; then
+            { grep -E "What went wrong|FAILURE:|Could not|error:|Caused by:|^> " "$RUNNER_TEMP/gradle.log" || true; } \
+              | head -40 \
+              | while IFS= read -r line; do echo "::error title=Gradle::$line"; done
+          fi
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
