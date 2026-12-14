@@ -2,6 +2,15 @@ plugins {
     id("com.android.application")
 }
 
+configurations.configureEach {
+    // Kotlin 1.8 merged kotlin-stdlib-jdk7/jdk8 into kotlin-stdlib. A
+    // transitive dependency still asks for the old split 1.6.x artifacts,
+    // which duplicate classes during the release build, so drop them and keep
+    // the single kotlin-stdlib that appcompat already brings.
+    exclude group: "org.jetbrains.kotlin", module: "kotlin-stdlib-jdk7"
+    exclude group: "org.jetbrains.kotlin", module: "kotlin-stdlib-jdk8"
+}
+
 def keystorePath = System.getenv("ANDROID_KEYSTORE_PATH") ?: "debug.keystore"
 
 android {
