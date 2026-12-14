@@ -21,11 +21,28 @@ staging project.
 4. On iOS Safari, use **Share → Add to Home Screen**; the title should be
    `SpendWise`.
 
-## Not included yet
+## Offline behaviour (v2.0 scope)
 
-There is no service worker or full offline caching in this phase. Offline
-behaviour is a later concern; the current phase is deliberately limited to
-installability so it cannot interfere with Supabase auth or Server Actions.
+30.4–30.5 added a service worker and an offline capture queue, but offline is
+deliberately **capture-only** for v2.0:
+
+- The service worker (`frontend/public/sw.js`) caches the app shell, `/offline`
+  and the last visited page using a network-first strategy. Pages you already
+  opened while online can reopen from a stale cached snapshot with no connection.
+- Expenses and income entered through the **“Voice or type it”** capture dialog
+  are queued in IndexedDB when offline (or when the network drops mid-save) and
+  replay automatically once online, with `client_id` idempotency, exponential
+  backoff and conflict handling.
+- **Not supported offline:** viewing a live/complete ledger, changing month or
+  filters, editing or deleting saved transactions, transfers, wallet selection,
+  imports, receipt vision, AI answers and live FX rates. Those need a
+  connection; the app falls back to the cached page or `/offline`.
+- Offline captures are stored with `walletId: null`; the server resolves the
+  final category when the queue syncs.
+
+A true offline-first data layer (a local mirror of every entity, offline
+edit/delete, and full bidirectional sync) is intentionally out of scope for
+v2.0 and would be its own phase.
 
 Verify with:
 
