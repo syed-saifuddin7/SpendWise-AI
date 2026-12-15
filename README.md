@@ -6,6 +6,7 @@
 
 A personal finance app with budgets, wallets, goals, imports, analytics, and AI-powered money guidance.
 
+[![Live](https://img.shields.io/badge/live-spendwise.devs.li-0ea5a4)](https://spendwise.devs.li)
 [![Release](https://img.shields.io/github/v/release/syed-saifuddin7/SpendWise-AI?label=release&color=0ea5a4)](https://github.com/syed-saifuddin7/SpendWise-AI/releases/tag/v2.0.0)
 [![Next.js](https://img.shields.io/badge/Next.js-16-black)](frontend/)
 [![Supabase](https://img.shields.io/badge/Supabase-Auth%20%7C%20Postgres%20%7C%20Storage-3ECF8E)](supabase/)
