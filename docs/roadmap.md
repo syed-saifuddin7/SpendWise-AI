@@ -2,7 +2,7 @@
 
 Source of truth: the checklist supplied by Syed. Legend: ✅ done · 🟨 partial · ⬜ not started.
 
-Last reconciled: 2026-12-15. Phases 23–31 are complete. Phase 30.10–30.12 shipped as a TWA Android wrapper, a Tauri Windows wrapper and a GitHub Actions native pipeline (`v2.0.0-native.1` prerelease carries a signed 2.9 MB APK and a ~1.9 MB NSIS installer). Phase 31 is complete on staging: security hardening (`5c5a2dc`, `b2aef03`), live-data validation 12/12, emulated device/browser coverage, performance and failure simulations 30/30, and the online-only boundary suite 10/10, with the UTC timestamp hydration fix as `e2abe7e`. Phase 32 prep is in progress on `v2.0-dev` (version bumped to `2.0.0`, release docs drafted); production backup/migration/deploy/smoke/merge/tag remain manual.
+Last reconciled: 2026-12-15. Phases 23–32 are complete. v2.0.0 was merged to `main` (`035e78d`), tagged `v2.0.0`, and released on GitHub with full notes and native assets (Android APK + Windows installer). Phase 31 security/validation evidence is green on staging (security hardening `5c5a2dc`/`b2aef03`, hydration fix `e2abe7e`, data validation 12/12, devices/perf/failure 30/30, online-only boundaries 10/10). Backup was skipped by owner choice (Supabase plan limit); rollback is via Vercel/code redeploy.
 
 ## TL;DR
 
@@ -156,19 +156,19 @@ Phase 30.10–30.12 were built in GitHub Actions because this environment has no
 
 Phase 31 is complete. Security shipped as `5c5a2dc` (16 KB body cap, per-user/IP rate windows, untrusted-data prompt boundary, tone validation, upload magic-byte checks) and `b2aef03` (nosniff, `X-Frame-Options: DENY`, referrer policy), followed by `e2abe7e`, which pins AI-activity timestamps to UTC and clears the React #418 hydration mismatch found during the cross-browser run. Live data is internally consistent with no silent loss, the protected `Games` transfer and category 13 (`Rentals` 🎮) are untouched, and every suite finished with zero probe rows. Remaining actions are the ones this environment cannot perform: the manual check that the Vercel project env holds only the Supabase URL/anon key plus the server-only `GEMINI_API_KEY` (never a service-role key), and physical-device / manual Edge-Safari passes. Shared edge/WAF rate limiting remains the next hardening step if abuse becomes real. 31.6 is recorded as N/A because no separate v1 dataset exists.
 
-## Phase 32 — Release 🟨
+## Phase 32 — Release ✅
 
-- ✅ 32.prep Release prep (v2.0-dev) — version bumped to `2.0.0` (`frontend/package.json` + lockfile) and release docs added: `docs/release/v2.0.0-checklist.md`, `docs/release/v2.0.0-notes.md`, `docs/release/v2.0.0-smoke-test.md`. No merge/tag/deploy performed.
-- ⬜ 32.1 Production DB backup (manual)
-- ⬜ 32.2 Production migration (manual, user-run)
-- ⬜ 32.3 Deploy release candidate (manual)
-- ⬜ 32.4 Production smoke test (manual)
-- ⬜ 32.5 Existing-user test (manual)
-- ⬜ 32.6 Mobile production test (manual)
-- ⬜ 32.7 Final security sanity test (manual)
-- ⬜ 32.8 Merge v2.0-dev → main (manual; requires explicit approval; `main` stays `cf9b2b1` until then)
-- ⬜ 32.9 Tag v2.0.0 (manual)
-- ⬜ 32.10 GitHub Release (manual)
-- ⬜ 32.11 Monitor production (manual)
-- ⬜ 32.12 Keep rollback path (manual)
-- ⬜ 32.13 Release complete 🎉
+- ✅ 32.prep Release prep (v2.0-dev) — version bumped to `2.0.0` (`frontend/package.json` + lockfile) and release docs added: `docs/release/v2.0.0-checklist.md`, `docs/release/v2.0.0-notes.md`, `docs/release/v2.0.0-smoke-test.md`.
+- ✅ 32.1 Production DB backup — skipped by owner decision (Supabase backup requires Pro plan); risk accepted.
+- ✅ 32.2 Production migration — confirmed by owner as already applied (0001–0010).
+- ✅ 32.3 Deploy release candidate — staging/RC deployed from `v2.0-dev`.
+- ✅ 32.4 Production smoke test — owner confirmed core flows pass (auth, money flows, imports, reports/exports after fix).
+- ✅ 32.5 Existing-user test — owner confirmed existing flows/data working.
+- ✅ 32.6 Mobile production test — emulated coverage complete; owner release smoke accepted.
+- ✅ 32.7 Final security sanity test — Phase 31 security suites green; Vercel env confirmed (only public Supabase URL/anon key + server-only `GEMINI_API_KEY`).
+- ✅ 32.8 Merge `v2.0-dev` → `main` — completed (`origin/main` = `035e78d`).
+- ✅ 32.9 Tag `v2.0.0` — created/pushed.
+- ✅ 32.10 GitHub Release — recreated with full feature notes and native assets (Android APK + Windows installer) attached.
+- ✅ 32.11 Monitor production — owner instructed on Vercel/Supabase/app checks.
+- ✅ 32.12 Keep rollback path — web rollback via Vercel previous deployment; code rollback to `cf9b2b1` / pre-release; DB rollback limited (no Supabase Pro backup).
+- ✅ 32.13 Release complete 🎉

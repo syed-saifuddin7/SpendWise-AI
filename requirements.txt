@@ -1,7 +1,0 @@
-altair
-pandas
-streamlit
-google-genai
-reportlab
-python-dateutil
-supabase

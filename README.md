@@ -1,218 +1,232 @@
-# 💰 SpendWise AI
+<div align="center">
 
-SpendWise AI is a cloud-connected, AI-powered personal finance and expense management application built with Python, Streamlit, Supabase, and Google Gemini.
+# 💸 SpendWise AI
 
-It helps users securely track expenses, manage budgets, understand spending patterns, automate recurring expenses, import and export financial data, and interact with their finances through SpendWiseAI.
+**Track smarter. Spend better. Decide with confidence.**
 
-## 🌐 Live Demo
+A personal finance app with budgets, wallets, goals, imports, analytics, and AI-powered money guidance.
 
-Try SpendWise AI here:
+[![Release](https://img.shields.io/github/v/release/syed-saifuddin7/SpendWise-AI?label=release&color=0ea5a4)](https://github.com/syed-saifuddin7/SpendWise-AI/releases/tag/v2.0.0)
+[![Next.js](https://img.shields.io/badge/Next.js-16-black)](frontend/)
+[![Supabase](https://img.shields.io/badge/Supabase-Auth%20%7C%20Postgres%20%7C%20Storage-3ECF8E)](supabase/)
+[![License](https://img.shields.io/badge/license-PolyForm%20Noncommercial-blue)](LICENSE)
 
-[Open SpendWise AI](https://spend-wiseai.streamlit.app/)
+</div>
 
-## ✨ What's in v1.1
+---
 
-- Supabase email/password authentication
-- Per-user cloud data isolation with Row Level Security (RLS)
-- Cross-device cloud synchronization
-- Add, edit, and delete expenses
-- Monthly budget tracking and budget alerts
+## 🌟 Overview
+
+**SpendWise AI** helps you understand where your money goes and what to do next.  
+It started as a Python/Streamlit expense tracker (v1.x) and evolved into a full **Next.js + Supabase** product (v2.0) with secure multi-user data, AI actions, offline capture, reports, and native wrappers.
+
+> **Current release:** `v2.0.0`  
+> **Legacy v1.1 code:** preserved on the [`v1.1-dev`](https://github.com/syed-saifuddin7/SpendWise-AI/tree/v1.1-dev) branch.
+
+---
+
+## 🚀 What SpendWise can do
+
+### 💰 Money management
+- ➕ **Transactions:** add, edit, delete expenses/income/transfer records.
+- 👛 **Wallets:** track multiple wallets/accounts and transfer between them.
+- 🏷️ **Categories:** organize spending with custom categories (emoji/color/kind).
+- 🔁 **Recurring plans:** manage recurring expenses/income and due flows.
+- 🎯 **Goals:** set savings goals and track contributions.
+- 📅 **Calendar + ledger:** review activity by month/day with filters and search.
+
+### 📊 Budgets, insights & reports
+- 📉 **Monthly budget:** set an overall budget and monitor remaining/overage.
+- 🧩 **Category budgets:** limit spending by category with progress indicators.
+- 📈 **Analytics:** spending trends, category breakdowns, comparisons.
+- 🗓️ **Monthly summary:** clear month-in-review with highlights.
+- 🧾 **Reports:** CSV transaction export and printable monthly report (Save as PDF via browser).
+
+### 🤖 SpendWise AI
+- 💬 **Ask AI:** natural-language questions about your spending, budgets, goals, and cash flow.
+- 🧠 **Context-aware answers:** grounded in your real SpendWise data.
+- ✅ **Confirmed actions:** AI can propose actions (e.g. add transaction, create goal, set budget) — writes are validated server-side and confirmed.
+- 📝 **AI memory:** save useful preferences/context.
+- 🕘 **AI activity + undo:** audit AI actions and undo supported changes.
+- 📷 **Receipt extraction:** upload a receipt and extract transaction details with AI.
+- 📄 **PDF statement import:** parse bank-statement PDFs into reviewable rows.
+
+### 📥 Import / export / portability
+- 📄 **CSV import** with validation and duplicate handling.
+- 📤 **Exports:** JSON snapshot, transactions CSV, full ZIP archive.
+- 🔎 Search and quick navigation across the app.
+
+### 📱 Offline, PWA & native
+- 📴 **Offline capture queue (v2.0 capture-only):** capture expenses offline and sync when back online.
+- 🔄 **Sync/conflict handling:** dedupe/replay/backoff for queued captures.
+- 🌐 **PWA support:** installable web app shell.
+- 🤖 **Android APK (TWA):** sideload preview from GitHub Releases.
+- 🪟 **Windows installer (Tauri):** desktop wrapper from GitHub Releases.
+
+### 🔐 Security & privacy
+- 🔑 Supabase email/password authentication.
+- 🧱 Row Level Security (RLS) + FK ownership checks.
+- 🛡️ Server-side validation for AI writes (ownership/amount/date/bounds).
+- 🚦 Rate limits + request-size caps on AI endpoints.
+- 🧾 Receipt upload safety checks (type/size/path/magic bytes).
+- 🔒 Security headers (nosniff, frame denial, referrer policy, HSTS).
+- 🙊 No service-role key in client/Vercel env; Gemini key is server-only.
+
+---
+
+## 🧭 Version history (features by release)
+
+### 🟢 v1.0.0 — Foundation
+- Add/edit/delete expenses
+- Monthly budget tracking and alerts
+- Spending progress, filtering, and search
+- Category analytics and daily spending trends
+- Monthly summary + previous-month comparison
+- CSV/PDF export
+- AI spending insights, saving recommendations, chatbot
+- Local SQLite storage (Streamlit app)
+
+### 🔵 v1.1.0 — Cloud + smarter workflows
+- Supabase auth (email/password)
+- Per-user cloud data isolation with RLS
+- Cross-device cloud sync
 - Custom expense categories
 - Per-category budgets and progress tracking
 - Recurring expenses with automatic due-expense processing
 - Financial Health Score
-- Expense filtering and search
-- Analytics dashboard with category and spending trends
-- Monthly spending summaries and previous-month comparisons
-- CSV expense import with validation and duplicate handling
-- CSV and PDF reporting/export features
-- SpendWiseAI powered by Google Gemini
-- AI-powered financial Q&A and spending insights
-- AI-assisted expense CRUD actions with confirmation safeguards
+- CSV import with validation and duplicate handling
+- SpendWiseAI Q&A + spending insights
+- AI-assisted CRUD actions with confirmation safeguards
 - Persistent per-user AI chat history
-- User settings including profile and currency preferences
-- Personal data export
-- Account deletion workflow
-- Responsive Streamlit interface
+- User settings (profile/currency), personal data export, account deletion flow
 
-## 🛠️ Technology Stack
+### 🟣 v2.0.0 — Full product rebuild (current)
+- Complete Next.js + Supabase rebuild
+- Wallets, transfers, goals, recurring flows, calendar, analytics, monthly summary
+- Multi-currency display with stored FX rates
+- AI Q&A + confirmed actions + memory + activity + undo
+- Receipt/PDF statement AI extraction
+- Offline capture queue (capture-only) with replay/dedupe/conflict handling
+- Import/export/reporting improvements
+- Security hardening (RLS audit, 80/80 cross-user proof, rate limits, upload checks, headers)
+- PWA + Android/Windows native wrappers
 
-- **Python** — application and financial logic
-- **Streamlit** — web application UI
-- **Supabase** — authentication and PostgreSQL cloud database
-- **PostgreSQL Row Level Security** — per-user data isolation
-- **Google Gemini (`google-genai`)** — SpendWiseAI
-- **Pandas** — data processing
-- **Altair** — analytics visualizations
-- **ReportLab** — PDF reports
-- **python-dateutil** — recurring-date calculations
+---
 
-## ☁️ Cloud Data Model
+## 🧰 Tech stack
 
-The active v1.1 application uses Supabase as its source of truth. User-scoped data includes:
+| Layer | Tech |
+|---|---|
+| Frontend | Next.js 16, React 19, TypeScript, Tailwind CSS |
+| Backend / Data | Supabase (Auth, Postgres, Storage, RLS) |
+| AI | Google Gemini (server-side) |
+| Native | Android Trusted Web Activity, Tauri (Windows) |
+| Legacy (v1.x) | Python, Streamlit, SQLite |
 
-- Expenses
-- Monthly budgets
-- Custom categories
-- Category budgets
-- Recurring expenses
-- AI chat history
-- User settings
+---
 
-Supabase RLS policies restrict these records to the authenticated account. This allows the same account to access its data across supported devices while keeping different users isolated.
-
-> `db.py` and `spendwise.db` belong to the earlier local SQLite implementation and are retained only as legacy/reference files. They are not the active v1.1 data source.
-
-## 📁 Project Structure
+## 📁 Project structure
 
 ```text
 SpendWise-AI/
-├── .streamlit/
-│   └── config.toml
-├── static/
-│   ├── icon-192.png
-│   └── icon-512.png
-├── ai.py
-├── ai_actions.py
-├── ai_context.py
-├── analytics.py
-├── app.py
-├── auth.py
-├── auth_ui.py
-├── cloud_db.py
-├── csv_import.py
-├── db.py                    # Legacy SQLite implementation
-├── financial_health.py
-├── monthly_summary.py
-├── reports.py
-├── settings.py
-├── supabase_client.py
-├── requirements.txt
-├── LICENSE
-└── LICENSE-MIT-v1.0
+├── frontend/                 # Next.js v2 app
+│   ├── src/app/              # App routes/pages/api
+│   ├── src/components/       # UI components
+│   ├── src/lib/              # Data, AI, Supabase, utilities
+│   └── public/               # PWA/static assets
+├── supabase/
+│   └── migrations/           # SQL migrations (0001-0010)
+├── android/                  # Android TWA wrapper
+├── desktop/                  # Tauri/Windows wrapper
+├── docs/
+│   ├── roadmap.md            # Phase/status roadmap
+│   └── release/              # Release checklist/notes/ops
+└── .github/workflows/        # CI/native build workflows
 ```
 
-## 🚀 Local Installation
+---
 
-Clone the repository:
+## ⚙️ Local development
+
+### 1) Install and configure
 
 ```bash
-git clone https://github.com/syed-saifuddin7/SpendWise-AI.git
-cd SpendWise-AI
+cd frontend
+npm install
+cp .env.example .env.local
 ```
 
-Create and activate a virtual environment (recommended), then install dependencies:
+Set these in `frontend/.env.local`:
+
+```env
+NEXT_PUBLIC_SUPABASE_URL=your_supabase_project_url
+NEXT_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key
+GEMINI_API_KEY=your_server_only_gemini_key
+```
+
+> ⚠️ Never put a Supabase service-role key in frontend env or Vercel public env. `GEMINI_API_KEY` must stay server-only.
+
+### 2) Run the app
 
 ```bash
-pip install -r requirements.txt
+npm run dev
 ```
 
-Create the local secrets file:
+Open the local URL shown by Next.js.
 
-```text
-.streamlit/secrets.toml
-```
-
-Add your own credentials using the secret names expected by the application:
-
-```toml
-SUPABASE_URL = "your_supabase_project_url"
-SUPABASE_KEY = "your_supabase_publishable_key"
-GEMINI_API_KEY = "your_gemini_api_key"
-```
-
-The Supabase project must also contain the tables and RLS policies expected by the application.
-
-Run SpendWise AI:
+### 3) Verify
 
 ```bash
-python -m streamlit run app.py
+npm run verify
 ```
 
-## 🔐 Security
+---
 
-SpendWise AI v1.1 uses Supabase Auth and database-level Row Level Security for account isolation.
+## 🗄️ Supabase / migrations
 
-Security measures include:
+Migrations live in `supabase/migrations/` (`0001`–`0010`).  
+Run migrations in order in your Supabase project (user-managed). Do not expose service-role credentials.
 
-- User-owned records protected by authenticated `user_id`
-- RLS policies for user-facing cloud tables
-- CRUD operations scoped to the authenticated user
-- AI actions routed through the same ownership-aware data layer
-- Sensitive secrets stored outside source code
-- `.streamlit/secrets.toml` excluded from Git
-- Account data export scoped to the signed-in user
-- Authenticated account deletion workflow
+---
 
-Never commit API keys, passwords, service-role keys, or `secrets.toml` to the repository.
+## 📦 Releases & downloads
 
-## 🤖 SpendWiseAI
+- Latest release: **[v2.0.0](https://github.com/syed-saifuddin7/SpendWise-AI/releases/tag/v2.0.0)**
+- Includes:
+  - 🤖 Android APK (`app-release.apk`)
+  - 🪟 Windows installer (`SpendWise AI_2.0.0_x64-setup.exe`)
 
-SpendWiseAI uses Google Gemini together with the signed-in user's SpendWise financial context to provide features such as:
+> Android is a sideload preview build. Windows installer may trigger SmartScreen because it is unsigned.
 
-- Spending analysis
-- Budget guidance
-- Saving recommendations
-- Expense-related Q&A
-- Financial summaries
-- Assisted expense creation, editing, and deletion
+---
 
-Destructive or sensitive AI actions use confirmation safeguards, and AI history is stored per user in the cloud.
+## 🔒 Security notes
 
-## 📊 Analytics & Financial Health
+- Keep `.env.local` private (never commit secrets).
+- Use only the anon Supabase key in client-exposed env vars.
+- Rotate any key immediately if it is accidentally exposed.
+- AI and import actions are designed to validate user ownership and input before writes.
 
-SpendWise provides visual analytics for spending behavior and includes a Financial Health Score derived from budgeting and spending signals available in the application.
+---
 
-Users can also review monthly summaries, category-level spending, trends, and previous-month comparisons.
+## 📌 Roadmap / status
 
-## 📥 CSV Import & 📄 Reports
+See [`docs/roadmap.md`](docs/roadmap.md) for phase-by-phase delivery status and release notes.
 
-SpendWise supports CSV expense import with validation before records are written to the cloud database. Reporting/export functionality includes CSV and PDF outputs as well as a personal-data export from Settings.
-
-## 🔄 Cross-Device Sync
-
-Because Supabase is the v1.1 source of truth, the same authenticated account can access its SpendWise data from multiple devices. Changes become visible on another active Streamlit session after it refreshes/reruns.
-
-Real-time push synchronization is not part of v1.1.
-
-## 🗺️ Roadmap
-
-The current v1.1 release remains on Streamlit. A future major version is planned to migrate SpendWise to a modern dedicated frontend while preserving the proven Supabase/cloud and security foundation where appropriate.
-
-Planned future work includes:
-
-- Dedicated modern frontend
-- Deeper UI/UX redesign and mobile-first experience
-- Proper installable PWA support
-- Improved client-side session persistence
-- Reduced dependence on Streamlit's rerun model
-
-## 📌 Version
-
-**SpendWise AI v1.1.0**
-
-## 👨‍💻 Author
-
-**Syed Saifuddin**
+---
 
 ## 📜 License
 
-SpendWise AI is licensed under the **PolyForm Noncommercial License 1.0.0**.
+SpendWise AI is licensed under the **PolyForm Noncommercial License 1.0.0** (see [`LICENSE`](LICENSE)).
 
-You are welcome to:
+You may view, fork, modify, and use it for noncommercial purposes under the license terms.  
+`LICENSE-MIT-v1.0` is retained for the original v1.0.0 MIT-licensed release.
 
-- ✅ View and download the source code
-- ✅ Fork and modify the project
-- ✅ Experiment with it and use it for learning
-- ✅ Run modified versions locally
-- ✅ Host modified versions for noncommercial purposes
+---
 
-You may not:
+<div align="center">
 
-- ❌ Use SpendWise AI for commercial purposes
-- ❌ Sell or monetize SpendWise AI or modified versions of it
-- ❌ Remove the required copyright and license notices
+Made with care by **Syed Saifuddin**  
+⭐ If SpendWise helped you, consider starring the repo.
 
-For the complete licensing terms, see the [LICENSE](LICENSE) file.
-
-> **Note:** SpendWise AI v1.0.0 was originally released under the MIT License. See [LICENSE-MIT-v1.0](LICENSE-MIT-v1.0) for the license applicable to that release.
+</div>
