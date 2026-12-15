@@ -1,0 +1,58 @@
+plugins {
+    id("com.android.application")
+}
+
+configurations.configureEach {
+    // Kotlin 1.8 merged kotlin-stdlib-jdk7/jdk8 into kotlin-stdlib. A
+    // transitive dependency still asks for the old split 1.6.x artifacts,
+    // which duplicate classes during the release build, so drop them and keep
+    // the single kotlin-stdlib that appcompat already brings.
+    exclude group: "org.jetbrains.kotlin", module: "kotlin-stdlib-jdk7"
+    exclude group: "org.jetbrains.kotlin", module: "kotlin-stdlib-jdk8"
+}
+
+def keystorePath = System.getenv("ANDROID_KEYSTORE_PATH") ?: "debug.keystore"
+
+android {
+    namespace = "app.spendwise.twa"
+    compileSdk = 34
+
+    defaultConfig {
+        applicationId = "app.spendwise.twa"
+        minSdk = 21
+        targetSdk = 34
+        versionCode = (System.getenv("VERSION_CODE") ?: "1").toInteger()
+        versionName = System.getenv("VERSION_NAME") ?: "2.0.0"
+    }
+
+    signingConfigs {
+        release {
+            // The committed debug key keeps sideload builds reproducible and
+            // verifiable. Replace it with a private release keystore (via the
+            // ANDROID_KEYSTORE_* environment variables) before publishing to
+            // Google Play, then update assetlinks.json with the new fingerprint.
+            storeFile = rootProject.file(keystorePath)
+            storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD") ?: "android"
+            keyAlias = System.getenv("ANDROID_KEY_ALIAS") ?: "androiddebugkey"
+            keyPassword = System.getenv("ANDROID_KEY_PASSWORD") ?: "android"
+            storeType = "PKCS12"
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled = false
+            signingConfig = signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation("com.google.androidbrowserhelper:androidbrowserhelper:2.5.0")
+    implementation("androidx.appcompat:appcompat:1.7.0")
+}

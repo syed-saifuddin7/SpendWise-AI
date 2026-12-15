@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.spendwise.twa",
+      "sha256_cert_fingerprints": [
+        "2F:27:23:C4:6D:B2:89:55:6D:D1:C6:46:11:47:DF:D2:7E:EA:F3:57:4E:F6:0E:FD:26:8C:67:06:85:FF:48:D6"
+      ]
+    }
+  }
+]

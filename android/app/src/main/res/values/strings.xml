@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SpendWise AI</string>
+    <string name="launch_url" translatable="false">https://spendwise-v2-staging.vercel.app</string>
+</resources>

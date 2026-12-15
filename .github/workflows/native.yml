@@ -1,0 +1,126 @@
+name: Native builds
+
+on:
+  push:
+    branches: [v2.0-dev]
+    tags: ["v*"]
+    paths:
+      - "android/**"
+      - "desktop/**"
+      - "frontend/public/icon-512.png"
+      - "frontend/public/.well-known/assetlinks.json"
+      - ".github/workflows/native.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    name: Android TWA (APK)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: "platform-tools platforms;android-34 build-tools;34.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Build release APK
+        run: |
+          set -o pipefail
+          gradle -p android assembleRelease --no-daemon --stacktrace --console=plain 2>&1 | tee "$RUNNER_TEMP/gradle.log"
+
+      - name: Report Gradle failure
+        if: failure()
+        run: |
+          if [ -f "$RUNNER_TEMP/gradle.log" ]; then
+            section="$(sed -n '/What went wrong/,$p' "$RUNNER_TEMP/gradle.log")"
+            if [ -z "$section" ]; then
+              section="$(tail -40 "$RUNNER_TEMP/gradle.log")"
+            fi
+            {
+              echo "### Gradle failure"
+              echo '```text'
+              printf '%s\n' "$section" | head -80
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            msg="$(printf '%s\n' "$section" | head -25)"
+            msg="${msg//'%'/'%25'}"
+            msg="${msg//$'\r'/}"
+            msg="${msg//$'\n'/'%0A'}"
+            echo "::error title=Gradle failure::$msg"
+          fi
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: spendwise-android
+          path: android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 14
+
+  windows:
+    name: Windows desktop (NSIS)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri -> target
+
+      - name: Build unsigned installer
+        working-directory: desktop
+        run: npx --yes @tauri-apps/cli@2 build
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: spendwise-windows
+          path: desktop/src-tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    name: Attach builds to release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [android, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          files: |
+            artifacts/**/*.apk
+            artifacts/**/*.exe
