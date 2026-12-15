@@ -2,7 +2,7 @@
 
 Source of truth: the checklist supplied by Syed. Legend: ✅ done · 🟨 partial · ⬜ not started.
 
-Last reconciled: 2026-12-14. Phases 23–28 are complete, Phase 25's cross-user attack proof is green (80/80), Phase 28 shipped across `9685c9d`, `815eb8a`, `4c875e9`, `ad820e5`, `cdf0497`, `042cfce`, `e662c85` and `03fb264` with all eight staging suites green and zero test rows left, Phase 30.1 shipped as `e33fa14`, Phase 29 shipped in two slices: read-only Q&A + insights (`c4a9e40`, 15/15 staging checks) and confirmed actions + memory + activity + undo (`74728f2`, `a0cb178`, `3b6e3b0`, 34/34 staging checks behind migration `0008_ai_v3.sql`), and Phase 30.4–30.5 landed the offline foundation across `4b476dc`, `632934e`, `8c0c0c2`, `d0e4c22`, `f6eadd6`, `d9addb6` and `5651641` with 12/12 authenticated offline checks, 6/6 anonymous shell checks and 6/6 HTTP sync checks after migration `0009_offline_sync.sql` (replay returns `deduped: true`), and Phase 30.2/30.3/30.5/30.6 landed across `703f594`, `c0cf08f`, `e943434` and `24fbc19` with 29/29 authenticated staging UI checks and no seeded rows left. Phase 30.7/30.8 landed as `d01fa73` and `6a6575a` with 16/16 authenticated staging checks, typecheck/lint/build green and no probe rows left. Phase 30.9 landed as `ae6c62f` (24/24 staging checks). Phase 30.10–30.12 shipped as a TWA Android wrapper, a Tauri Windows wrapper and a GitHub Actions native pipeline (`v2.0.0-native.1` prerelease carries a signed 2.9 MB APK and a ~1.9 MB NSIS installer). Phase 31 is complete on staging: security hardening (`5c5a2dc`, `b2aef03`), live-data validation 12/12, emulated device/browser coverage, performance and failure simulations 30/30, and the online-only boundary suite 10/10, with the UTC timestamp hydration fix as `e2abe7e`.
+Last reconciled: 2026-12-15. Phases 23–31 are complete. Phase 30.10–30.12 shipped as a TWA Android wrapper, a Tauri Windows wrapper and a GitHub Actions native pipeline (`v2.0.0-native.1` prerelease carries a signed 2.9 MB APK and a ~1.9 MB NSIS installer). Phase 31 is complete on staging: security hardening (`5c5a2dc`, `b2aef03`), live-data validation 12/12, emulated device/browser coverage, performance and failure simulations 30/30, and the online-only boundary suite 10/10, with the UTC timestamp hydration fix as `e2abe7e`. Phase 32 prep is in progress on `v2.0-dev` (version bumped to `2.0.0`, release docs drafted); production backup/migration/deploy/smoke/merge/tag remain manual.
 
 ## TL;DR
 
@@ -156,18 +156,19 @@ Phase 30.10–30.12 were built in GitHub Actions because this environment has no
 
 Phase 31 is complete. Security shipped as `5c5a2dc` (16 KB body cap, per-user/IP rate windows, untrusted-data prompt boundary, tone validation, upload magic-byte checks) and `b2aef03` (nosniff, `X-Frame-Options: DENY`, referrer policy), followed by `e2abe7e`, which pins AI-activity timestamps to UTC and clears the React #418 hydration mismatch found during the cross-browser run. Live data is internally consistent with no silent loss, the protected `Games` transfer and category 13 (`Rentals` 🎮) are untouched, and every suite finished with zero probe rows. Remaining actions are the ones this environment cannot perform: the manual check that the Vercel project env holds only the Supabase URL/anon key plus the server-only `GEMINI_API_KEY` (never a service-role key), and physical-device / manual Edge-Safari passes. Shared edge/WAF rate limiting remains the next hardening step if abuse becomes real. 31.6 is recorded as N/A because no separate v1 dataset exists.
 
-## Phase 32 — Release ⬜
+## Phase 32 — Release 🟨
 
-- ⬜ 32.1 Production DB backup
-- ⬜ 32.2 Production migration
-- ⬜ 32.3 Deploy release candidate
-- ⬜ 32.4 Production smoke test
-- ⬜ 32.5 Existing-user test
-- ⬜ 32.6 Mobile production test
-- ⬜ 32.7 Final security sanity test
-- ⬜ 32.8 Merge v2.0-dev → main
-- ⬜ 32.9 Tag v2.0.0
-- ⬜ 32.10 GitHub Release
-- ⬜ 32.11 Monitor production
-- ⬜ 32.12 Keep rollback path
+- ✅ 32.prep Release prep (v2.0-dev) — version bumped to `2.0.0` (`frontend/package.json` + lockfile) and release docs added: `docs/release/v2.0.0-checklist.md`, `docs/release/v2.0.0-notes.md`, `docs/release/v2.0.0-smoke-test.md`. No merge/tag/deploy performed.
+- ⬜ 32.1 Production DB backup (manual)
+- ⬜ 32.2 Production migration (manual, user-run)
+- ⬜ 32.3 Deploy release candidate (manual)
+- ⬜ 32.4 Production smoke test (manual)
+- ⬜ 32.5 Existing-user test (manual)
+- ⬜ 32.6 Mobile production test (manual)
+- ⬜ 32.7 Final security sanity test (manual)
+- ⬜ 32.8 Merge v2.0-dev → main (manual; requires explicit approval; `main` stays `cf9b2b1` until then)
+- ⬜ 32.9 Tag v2.0.0 (manual)
+- ⬜ 32.10 GitHub Release (manual)
+- ⬜ 32.11 Monitor production (manual)
+- ⬜ 32.12 Keep rollback path (manual)
 - ⬜ 32.13 Release complete 🎉
