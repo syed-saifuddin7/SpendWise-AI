@@ -13,6 +13,7 @@ import {
 import Link from "next/link";
 
 import { Shell } from "@/components/spendwise/shell";
+import { PrintReportButton } from "./print-report-button";
 import {
   Bars,
   EmptyState,
@@ -110,39 +111,42 @@ export default async function Page({ searchParams }: PageProps) {
       subtitle={`A concise review of your money in ${data.monthLabel}.`}
       user={{ name: data.user.name, email: data.user.email }}
     >
-      <div
-        className="mb-4 flex items-center justify-between gap-3 rounded-2xl p-2"
-        style={{ background: "var(--panel)", border: "1px solid var(--line)" }}
-      >
-        <Link
-          href={monthHref(data.previousMonth)}
-          scroll={false}
-          aria-label={`Previous month (${monthLabel(data.previousMonth)})`}
-          className="grid size-9 place-items-center rounded-lg hover:bg-black/5 dark:hover:bg-white/10"
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div
+          className="flex min-w-0 flex-1 items-center justify-between gap-3 rounded-2xl p-2"
+          style={{ background: "var(--panel)", border: "1px solid var(--line)" }}
         >
-          <ChevronLeft size={17} />
-        </Link>
-        <div className="text-center">
-          <div className="font-bold">{data.monthLabel}</div>
-          <div className="text-xs sw-muted">Monthly review</div>
-        </div>
-        {data.nextDisabled ? (
-          <span
-            aria-hidden
-            className="grid size-9 place-items-center rounded-lg opacity-30"
-          >
-            <ChevronRight size={17} />
-          </span>
-        ) : (
           <Link
-            href={monthHref(data.nextMonth)}
+            href={monthHref(data.previousMonth)}
             scroll={false}
-            aria-label={`Next month (${monthLabel(data.nextMonth)})`}
+            aria-label={`Previous month (${monthLabel(data.previousMonth)})`}
             className="grid size-9 place-items-center rounded-lg hover:bg-black/5 dark:hover:bg-white/10"
           >
-            <ChevronRight size={17} />
+            <ChevronLeft size={17} />
           </Link>
-        )}
+          <div className="text-center">
+            <div className="font-bold">{data.monthLabel}</div>
+            <div className="text-xs sw-muted">Monthly review</div>
+          </div>
+          {data.nextDisabled ? (
+            <span
+              aria-hidden
+              className="grid size-9 place-items-center rounded-lg opacity-30"
+            >
+              <ChevronRight size={17} />
+            </span>
+          ) : (
+            <Link
+              href={monthHref(data.nextMonth)}
+              scroll={false}
+              aria-label={`Next month (${monthLabel(data.nextMonth)})`}
+              className="grid size-9 place-items-center rounded-lg hover:bg-black/5 dark:hover:bg-white/10"
+            >
+              <ChevronRight size={17} />
+            </Link>
+          )}
+        </div>
+        <PrintReportButton />
       </div>
 
       <div
